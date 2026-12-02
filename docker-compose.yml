@@ -1,0 +1,162 @@
+# Cuntienda - desarrollo local (Docker Compose)
+# Uso: cp .env.example .env && docker compose up --build
+# Las apps usan bind mount del codigo + volumen de node_modules (patron del monorepo base).
+
+name: cuntienda
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cuntienda-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-cuntienda}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
+      POSTGRES_DB: ${DB_NAME:-cuntienda}
+    ports:
+      - "${DB_PORT:-5435}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DB_USER:-cuntienda} -d ${DB_NAME:-cuntienda}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+      target: development
+    container_name: cuntienda-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://${DB_USER:-cuntienda}:${DB_PASSWORD:-change-me}@db:5432/${DB_NAME:-cuntienda}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5180}
+    ports:
+      - "${API_PORT:-3100}:3000"
+    volumes:
+      - ./apps/api:/app
+      - api_node_modules:/app/node_modules
+      # dist propio del contenedor: evita colisiones con `npm run build` del host
+      - api_dist:/app/dist
+      - ./scripts/docker-ensure-deps.sh:/usr/local/bin/docker-ensure-deps.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>r.ok?r.json():Promise.reject()).then(b=>process.exit(b.status==='ok'&&b.api==='up'&&b.db==='up'?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    command:
+      [
+        "sh",
+        "-c",
+        "sh /usr/local/bin/docker-ensure-deps.sh && npm run start:dev",
+      ]
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      target: development
+    container_name: cuntienda-web
+    restart: unless-stopped
+    environment:
+      # Vite necesita polling con bind mounts de Windows.
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+      # Destino del proxy /api dentro de la red de Compose.
+      VITE_API_URL: http://api:3000
+    ports:
+      - "${WEB_PORT:-5180}:5180"
+    volumes:
+      - ./apps/web:/app
+      - web_node_modules:/app/node_modules
+      - ./scripts/docker-ensure-deps.sh:/usr/local/bin/docker-ensure-deps.sh:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    command:
+      [
+        "sh",
+        "-c",
+        "sh /usr/local/bin/docker-ensure-deps.sh && npm run dev -- --host 0.0.0.0 --port 5180",
+      ]
+
+  # Capa Expo (React Native). No arranca por defecto: requiere `apps/mobile` creado
+  # y un cliente (emulador o dispositivo con Expo Go) fuera del contenedor.
+  # Uso: docker compose --profile mobile up mobile
+  mobile:
+    profiles: ["mobile"]
+    build:
+      context: ./apps/mobile
+      dockerfile: Dockerfile
+      target: development
+    container_name: cuntienda-mobile
+    restart: unless-stopped
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      EXPO_NO_TELEMETRY: "1"
+    ports:
+      - "${MOBILE_PORT:-8081}:8081"
+    volumes:
+      - ./apps/mobile:/app
+      - mobile_node_modules:/app/node_modules
+      - ./scripts/docker-ensure-deps.sh:/usr/local/bin/docker-ensure-deps.sh:ro
+    command:
+      [
+        "sh",
+        "-c",
+        "sh /usr/local/bin/docker-ensure-deps.sh && npx expo start --port 8081",
+      ]
+
+  # Capa Electron. El desarrollo de escritorio corre en el host (necesita display);
+  # este servicio solo empaqueta artefactos en un contenedor reproducible.
+  # Uso: docker compose --profile desktop-build run --rm desktop-build
+  desktop-build:
+    profiles: ["desktop-build"]
+    build:
+      context: ./apps/desktop
+      dockerfile: Dockerfile
+      target: build
+    container_name: cuntienda-desktop-build
+    volumes:
+      - ./apps/desktop:/app
+      - desktop_node_modules:/app/node_modules
+      - ./apps/desktop/release:/app/release
+      - ./scripts/docker-ensure-deps.sh:/usr/local/bin/docker-ensure-deps.sh:ro
+    command:
+      [
+        "sh",
+        "-c",
+        "sh /usr/local/bin/docker-ensure-deps.sh && npm run dist:linux",
+      ]
+
+volumes:
+  pgdata:
+    name: cuntienda_pgdata
+  api_node_modules:
+    name: cuntienda_api_node_modules
+  api_dist:
+    name: cuntienda_api_dist
+  web_node_modules:
+    name: cuntienda_web_node_modules
+  mobile_node_modules:
+    name: cuntienda_mobile_node_modules
+  desktop_node_modules:
+    name: cuntienda_desktop_node_modules

@@ -161,15 +161,25 @@ requerimiento está cerrado o pendiente de definición.
 
 ### 6.2 Cliente web
 
-`Por definir` — stack, alcance funcional y criterios de despliegue.
+| Componente | Definición |
+|---|---|
+| Stack | React + Vite (TypeScript) |
+| Entrega | Build estático servido por nginx |
+| Proxy de API | `/api` → servicio `api` (evita CORS) |
 
 ### 6.3 Cliente móvil
 
-`Por definir` — plataformas objetivo (Android/iOS), stack y alcance funcional.
+| Componente | Definición |
+|---|---|
+| Stack | Expo (React Native) |
+| Desarrollo | Metro; los binarios se generan en host/EAS, no en contenedor |
 
 ### 6.4 Cliente escritorio
 
-`Por definir` — sistemas operativos objetivo, stack y alcance funcional.
+| Componente | Definición |
+|---|---|
+| Stack | Electron + React + Vite |
+| Empaquetado | `electron-builder` en el sistema operativo destino |
 
 ### 6.5 Diagrama de contexto (alto nivel)
 
@@ -248,6 +258,7 @@ accesibilidad y soporte *offline* (ver [P7](#10-preguntas-abiertas)).
 |---|---|---|
 | v0.1 | — | Borrador inicial (texto libre). |
 | v0.2 | 2026-12-01 | Reestructuración del documento: visión, alcance, actores, módulos, requerimientos identificados, arquitectura, pendientes y anexo con el texto original. Sin cambios de alcance funcional. |
+| v0.3 | 2026-12-01 | Cerrado el stack de clientes por decisión del owner: web React + Vite, móvil Expo, escritorio Electron + React + Vite. |
 
 ---
 
