@@ -7,6 +7,8 @@ Montos: `Decimal(12,2)` serializado como **string** (`"12.50"`). Fechas: ISO 860
 
 **Paginación** (query): `page` (≥1, default 1), `limit` (1–100, default 20).
 
+**Booleanos en query:** `true` y `false` se interpretan como booleanos (no como texto).
+
 **Respuesta paginada:**
 
 ```json
@@ -32,28 +34,28 @@ Montos: `Decimal(12,2)` serializado como **string** (`"12.50"`). Fechas: ISO 860
 
 ## Resumen
 
-| # | Método | Ruta | Rol | Éxito |
-|---|--------|------|-----|-------|
-| 1 | POST | `/auth/login` | público | 200 |
-| 2 | GET | `/auth/me` | autenticado | 200 |
-| 3 | PATCH | `/auth/password` | autenticado | 204 |
-| 4 | GET | `/users` | ADMIN | 200 |
-| 5 | POST | `/users` | ADMIN | 201 |
-| 6 | GET | `/users/:id` | ADMIN | 200 |
-| 7 | PATCH | `/users/:id` | ADMIN | 200 |
-| 8 | PATCH | `/users/:id/password` | ADMIN | 204 |
-| 9 | DELETE | `/users/:id` | ADMIN | 204 |
-| 10 | GET | `/products` | autenticado | 200 |
-| 11 | POST | `/products` | ADMIN | 201 |
-| 12 | GET | `/products/:id` | autenticado | 200 |
-| 13 | PATCH | `/products/:id` | ADMIN | 200 |
-| 14 | DELETE | `/products/:id` | ADMIN | 204 |
-| 15 | GET | `/products/low-stock` | autenticado | 200 |
-| 16 | POST | `/sales` | autenticado | 201 |
-| 17 | GET | `/sales` | ADMIN | 200 |
-| 18 | GET | `/sales/:id` | ADMIN | 200 |
-| 19 | GET | `/sales/indicators` | ADMIN | 200 |
-| 20 | GET | `/health` | público | 200 |
+| #  | Método | Ruta                    | Rol         | Éxito |
+| -- | ------- | ----------------------- | ----------- | ------ |
+| 1  | POST    | `/auth/login`         | público    | 200    |
+| 2  | GET     | `/auth/me`            | autenticado | 200    |
+| 3  | PATCH   | `/auth/password`      | autenticado | 204    |
+| 4  | GET     | `/users`              | ADMIN       | 200    |
+| 5  | POST    | `/users`              | ADMIN       | 201    |
+| 6  | GET     | `/users/:id`          | ADMIN       | 200    |
+| 7  | PATCH   | `/users/:id`          | ADMIN       | 200    |
+| 8  | PATCH   | `/users/:id/password` | ADMIN       | 204    |
+| 9  | DELETE  | `/users/:id`          | ADMIN       | 204    |
+| 10 | GET     | `/products`           | autenticado | 200    |
+| 11 | POST    | `/products`           | ADMIN       | 201    |
+| 12 | GET     | `/products/:id`       | autenticado | 200    |
+| 13 | PATCH   | `/products/:id`       | ADMIN       | 200    |
+| 14 | DELETE  | `/products/:id`       | ADMIN       | 204    |
+| 15 | GET     | `/products/low-stock` | autenticado | 200    |
+| 16 | POST    | `/sales`              | autenticado | 201    |
+| 17 | GET     | `/sales`              | ADMIN       | 200    |
+| 18 | GET     | `/sales/:id`          | ADMIN       | 200    |
+| 19 | GET     | `/sales/indicators`   | ADMIN       | 200    |
+| 20 | GET     | `/health`             | público    | 200    |
 
 **Total: 20 endpoints.**
 
@@ -132,6 +134,7 @@ Response 200: `Paginated<UserResponse>`.
   "data": [
     { "id": "uuid", "email": "cajero@cuntienda.local", "fullName": "Cajero 1",
       "role": "CASHIER", "isActive": true,
+      "createdById": "uuid-admin", "updatedById": null,
       "createdAt": "2026-12-05T23:00:00.000Z", "updatedAt": "2026-12-05T23:00:00.000Z" }
   ],
   "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
@@ -230,14 +233,14 @@ Request:
 
 DTO `CreateProductDto`:
 
-| Campo | Validación |
-|-------|-----------|
-| `sku` | `@IsString`, `@Length(3,40)` |
-| `name` | `@IsString`, `@Length(3,120)` |
-| `cost` | `@IsNumber({ maxDecimalPlaces: 2 })`, `@Min(0)` |
-| `price` | `@IsNumber({ maxDecimalPlaces: 2 })`, `@Min(0)` |
-| `stock` | `@IsInt`, `@Min(0)` |
-| `minStock` | `@IsInt`, `@Min(0)` |
+| Campo        | Validación                                         |
+| ------------ | --------------------------------------------------- |
+| `sku`      | `@IsString`, `@Length(3,40)`                    |
+| `name`     | `@IsString`, `@Length(3,120)`                   |
+| `cost`     | `@IsNumber({ maxDecimalPlaces: 2 })`, `@Min(0)` |
+| `price`    | `@IsNumber({ maxDecimalPlaces: 2 })`, `@Min(0)` |
+| `stock`    | `@IsInt`, `@Min(0)`                             |
+| `minStock` | `@IsInt`, `@Min(0)`                             |
 
 Response 201: `ProductResponse`.
 Errores: 400 · 401 · 403 · 409 SKU duplicado · 422 `price < cost` (regla opcional).
@@ -296,12 +299,12 @@ Request:
 
 DTO `CreateSaleDto`:
 
-| Campo | Validación |
-|-------|-----------|
-| `items` | `@ArrayMinSize(1)`, `@ArrayMaxSize(50)`, `@ValidateNested({ each: true })` |
-| `items[].productId` | `@IsUUID` |
-| `items[].quantity` | `@IsInt`, `@Min(1)`, `@Max(999)` |
-| `note` | `@IsOptional`, `@MaxLength(200)` |
+| Campo                 | Validación                                                                      |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `items`             | `@ArrayMinSize(1)`, `@ArrayMaxSize(50)`, `@ValidateNested({ each: true })` |
+| `items[].productId` | `@IsUUID`                                                                      |
+| `items[].quantity`  | `@IsInt`, `@Min(1)`, `@Max(999)`                                           |
+| `note`              | `@IsOptional`, `@MaxLength(200)`                                             |
 
 El `unitPrice` **no** lo envía el cliente: se toma del producto en la transacción.
 
@@ -314,6 +317,7 @@ Response 201:
   "total": "36000.00",
   "note": "Venta de mostrador",
   "createdAt": "2026-12-05T23:00:00.000Z",
+  "updatedById": null,
   "items": [
     { "id": "uuid-item-1", "productId": "uuid-1", "productSku": "CAF-001", "productName": "Café 500 g",
       "quantity": 2, "unitPrice": "12000.00", "subtotal": "24000.00" },
@@ -396,22 +400,22 @@ Response 503 si la base no responde.
 
 ## DTOs compartidos
 
-| DTO | Uso |
-|-----|-----|
-| `PaginationQueryDto` | `page`, `limit` (hereda el resto de queries) |
-| `UserResponseDto` | salida de usuario (sin hash) |
-| `ProductResponseDto` | salida de producto con `lowStock` |
-| `SaleResponseDto` / `SaleSummaryDto` | salida de venta |
-| `IndicatorsResponseDto` | salida de indicadores |
-| `PaginatedDto<T>` | `data` + `meta` |
+| DTO                                      | Uso                                              |
+| ---------------------------------------- | ------------------------------------------------ |
+| `PaginationQueryDto`                   | `page`, `limit` (hereda el resto de queries) |
+| `UserResponseDto`                      | salida de usuario (sin hash)                     |
+| `ProductResponseDto`                   | salida de producto con `lowStock`              |
+| `SaleResponseDto` / `SaleSummaryDto` | salida de venta                                  |
+| `IndicatorsResponseDto`                | salida de indicadores                            |
+| `PaginatedDto<T>`                      | `data` + `meta`                              |
 
 ## Matriz de permisos
 
-| Acción | ADMIN | CASHIER |
-|--------|-------|---------|
-| Login / me / cambiar su contraseña | sí | sí |
-| Listar y consultar productos | sí | sí |
-| Crear / editar / borrar productos | sí | no |
-| Registrar venta | sí | sí |
-| Listar ventas e indicadores | sí | no |
-| Gestionar usuarios | sí | no |
+| Acción                             | ADMIN | CASHIER |
+| ----------------------------------- | ----- | ------- |
+| Login / me / cambiar su contraseña | sí   | sí     |
+| Listar y consultar productos        | sí   | sí     |
+| Crear / editar / borrar productos   | sí   | no      |
+| Registrar venta                     | sí   | sí     |
+| Listar ventas e indicadores         | sí   | no      |
+| Gestionar usuarios                  | sí   | no      |

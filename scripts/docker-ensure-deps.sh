@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala/actualiza dependencias solo cuando cambia el lockfile.
+# Instala/actualiza dependencias solo cuando cambia el lockfile y genera Prisma Client.
 # Motivo: node_modules vive en un volumen Docker; el bind mount del codigo lo oculta
 # al recrear el contenedor, y reinstalar en cada arranque es lento.
 set -eu
@@ -8,6 +8,13 @@ APP_DIR="${APP_DIR:-/app}"
 STAMP="${APP_DIR}/node_modules/.cuntienda-lock-hash"
 
 cd "$APP_DIR"
+
+generate_prisma() {
+  if [ -f prisma/schema.prisma ]; then
+    echo "[docker-ensure-deps] generando Prisma Client"
+    npx prisma generate
+  fi
+}
 
 if [ ! -f package.json ]; then
   echo "[docker-ensure-deps] sin package.json en ${APP_DIR}: nada que instalar"
@@ -21,6 +28,7 @@ else
 fi
 
 if [ -d node_modules ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$current_hash" ]; then
+  generate_prisma
   exit 0
 fi
 
@@ -33,3 +41,5 @@ fi
 
 mkdir -p node_modules
 printf '%s' "$current_hash" > "$STAMP"
+
+generate_prisma

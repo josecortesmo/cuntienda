@@ -14,17 +14,23 @@ de esta carpeta.
 | [TEST-PLAN.md](./TEST-PLAN.md) | Casos de prueba, trazabilidad y criterios |
 | [SECURITY-POLICY.md](./SECURITY-POLICY.md) | Activos, controles y respuesta a incidentes |
 | [ISO-COMPLIANCE.md](./ISO-COMPLIANCE.md) | Alineación con ISO 9001, 27001, 25010 y 29119 |
+| [E2E-API.md](./E2E-API.md) | Evidencia de la verificación de los 20 endpoints |
 
 ## Estado
 
 | Aspecto | Estado |
 |---------|--------|
-| Módulos de negocio | Diseñados, no implementados |
-| Autenticación | Diseñada (JWT + Argon2id) |
-| ORM | Prisma (decidido, pendiente de instalar) |
+| Módulos de negocio | **Implementados y verificados** |
+| Autenticación | **JWT + Argon2id funcionando** |
+| ORM | **Prisma 6 con migración inicial aplicada** |
 | Lint | Configurado y en verde |
-| Pruebas | 2 del health en verde |
+| Pruebas | 2 Jest + 33 verificaciones E2E en verde |
 | CI | Configurado |
+
+## Swagger
+
+- UI: `http://localhost:3100/api/docs`
+- JSON OpenAPI: `http://localhost:3100/api/docs-json`
 
 ## Comandos
 

@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CASHIER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DEACTIVATE
+  LOGIN
+  SALE
+}
+
+enum AuditEntity {
+  USER
+  PRODUCT
+  SALE
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         Role     @default(CASHIER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdById  String?  @map("created_by") @db.Uuid
+  updatedById  String?  @map("updated_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  createdBy       User?     @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers    User[]    @relation("UserCreatedBy")
+  updatedBy       User?     @relation("UserUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedUsers    User[]    @relation("UserUpdatedBy")
+  productsCreated Product[] @relation("ProductCreatedBy")
+  productsUpdated Product[] @relation("ProductUpdatedBy")
+  sales           Sale[]
+  salesUpdated    Sale[]    @relation("SaleUpdatedBy")
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model Product {
+  id          String   @id @default(uuid()) @db.Uuid
+  sku         String   @unique
+  name        String
+  cost        Decimal  @db.Decimal(12, 2)
+  price       Decimal  @db.Decimal(12, 2)
+  stock       Int      @default(0)
+  minStock    Int      @default(0) @map("min_stock")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String   @map("created_by") @db.Uuid
+  updatedById String?  @map("updated_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  createdBy User       @relation("ProductCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User?      @relation("ProductUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  saleItems SaleItem[]
+
+  @@map("products")
+}
+
+model Sale {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  updatedById String?  @map("updated_by") @db.Uuid
+  updatedBy   User?    @relation("SaleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  total       Decimal  @db.Decimal(12, 2)
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  items       SaleItem[]
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("sales")
+}
+
+model SaleItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  saleId      String  @map("sale_id") @db.Uuid
+  sale        Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId   String  @map("product_id") @db.Uuid
+  product     Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productSku  String  @map("product_sku")
+  productName String  @map("product_name")
+  quantity    Int
+  unitCost    Decimal @db.Decimal(12, 2) @map("unit_cost")
+  unitPrice   Decimal @db.Decimal(12, 2) @map("unit_price")
+  subtotal    Decimal @db.Decimal(12, 2)
+
+  @@unique([saleId, productId])
+  @@index([productId])
+  @@map("sale_items")
+}
+
+model AuditLog {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  user      User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  action    AuditAction
+  entity    AuditEntity
+  entityId  String?     @map("entity_id") @db.Uuid
+  details   Json?
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
