@@ -29,6 +29,14 @@ cuntienda/
 │  └─ desktop/          capa Electron (sin app generada todavía)
 ├─ documentation/
 │  ├─ functional-requirements.md   requerimientos funcionales (borrador v0.3)
+│  ├─ backend/                     documentación exclusiva del backend
+│  │  ├─ README.md                 índice del backend
+│  │  ├─ API-ENDPOINTS.md          inventario de endpoints y contratos
+│  │  ├─ DATABASE-MODEL.md         modelo de datos, diagramas y DDL
+│  │  ├─ QUALITY-PLAN.md           plan de calidad
+│  │  ├─ TEST-PLAN.md              plan de pruebas
+│  │  ├─ SECURITY-POLICY.md        política de seguridad
+│  │  └─ ISO-COMPLIANCE.md         alineación ISO
 │  ├─ docker-architecture.md       decisiones y contrato de capas Docker
 │  └─ E2E.md                       evidencia de verificación
 ├─ scripts/
@@ -78,6 +86,16 @@ docker compose up --build
 | Empaquetar escritorio (Linux) | `docker compose --profile desktop-build run --rm desktop-build` |
 | Bajar todo | `docker compose down` |
 
+### Calidad (dentro de `apps/api`)
+
+| Objetivo | Comando |
+|----------|---------|
+| Lint | `npm run lint` |
+| Formato | `npm run format` |
+| Pruebas | `npm test` |
+| Cobertura | `npm run test:cov` |
+| Build | `npm run build` |
+
 > Desarrollo y producción comparten nombres de contenedor y volumen de base de datos:
 > no se levantan a la vez en la misma máquina. La instalación cliente sí es independiente
 > (`cuntienda-client-*`, volumen `cuntienda_client_pgdata`).
@@ -112,6 +130,7 @@ Definidas en `.env` (no versionado; plantilla en `.env.example`).
 ## Documentación
 
 - [Requerimientos funcionales](documentation/functional-requirements.md) — alcance, módulos, RF y preguntas abiertas.
+- [Documentación del backend](documentation/backend/README.md) — API, modelo, calidad, pruebas, seguridad e ISO.
 - [Arquitectura Docker](documentation/docker-architecture.md) — decisiones, puertos, capas y cómo añadir una app.
 - [E2E](documentation/E2E.md) — evidencia de la verificación vigente.
 - [Móvil](apps/mobile/README.md) y [escritorio](apps/desktop/README.md) — cómo generar cada app.
@@ -119,7 +138,7 @@ Definidas en `.env` (no versionado; plantilla en `.env.example`).
 ## Siguientes pasos
 
 1. Cerrar las preguntas abiertas de requerimientos (P1–P10) antes de implementar módulos.
-2. Modelo de datos y migraciones (no hay ORM ni esquema aprobado todavía).
+2. Implementar el modelo con **Prisma** y sus migraciones (decisión del 2026-12-05).
 3. Módulos de autenticación, productos, ventas y usuarios.
 4. Generar las apps móvil y escritorio desde las capas ya preparadas.
 5. TLS/reverse proxy delante de nginx y respaldo de la base de datos para despliegue real.
