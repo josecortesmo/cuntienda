@@ -1,3 +1,9 @@
+
+# ==========================================
+# CUNTienda - Git exclusions
+# Monorepo multiaplicacion
+# ==========================================
+
 # Dependencies
 node_modules/
 .pnpm-store/
@@ -9,23 +15,63 @@ out/
 release/
 *.tsbuildinfo
 
-# Expo / React Native
+# Mobile - Capacitor
+android/
+!/apps/mobile/android/
+ios/
+
+# Android generated files
+.gradle/
+.cxx/
+.externalNativeBuild/
+local.properties
+*.apk
+*.aab
+*.aar
+*.ap_
+*.dex
+*.class
+*.hprof
+
+# Legacy Expo / React Native
 .expo/
 .expo-shared/
 web-build/
-android/
-ios/
+
+# Signing credentials
 *.jks
 *.keystore
 *.mobileprovision
+*.p12
+*.pfx
+keystore.properties
+key.properties
 
-# Electron
+# Electron - Windows installers
 apps/desktop/out/
+*.exe
+*.msi
+*.blockmap
 
 # Environment and secrets
 .env
 .env.*
 !.env.example
+
+# Local Docker configuration
+/docker-compose.override.yml
+/docker-compose.override.yaml
+/compose.override.yml
+/compose.override.yaml
+
+# SonarQube and SonarScanner
+.scannerwork/
+.sonar/
+
+# Coverage and test artifacts
+coverage/
+test-results/
+playwright-report/
 
 # Logs
 *.log
@@ -33,16 +79,13 @@ npm-debug.log*
 logs/
 .build-health-logs/
 
-# Coverage and test artifacts
-coverage/
-test-results/
-playwright-report/
-
 # Editors and OS
 .vscode/
 .idea/
+*.iml
 .DS_Store
 Thumbs.db
+Desktop.ini
 
 # Local tooling
 .governance/

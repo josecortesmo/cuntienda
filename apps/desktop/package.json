@@ -1,0 +1,49 @@
+
+{
+  "name": "@cuntienda/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplicación de escritorio de CUNTienda mediante Electron",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "electron .",
+    "dev": "node build.cjs && electron .",
+    "dist": "node build.cjs && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.cuntienda.desktop",
+    "productName": "CUNTienda",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CUNTienda"
+    },
+    "artifactName": "CUNTienda-${version}-Windows-${arch}.${ext}"
+  }
+}

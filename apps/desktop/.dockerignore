@@ -1,9 +1,0 @@
-node_modules
-dist
-out
-release
-.git
-.env
-.env.*
-*.log
-README.md
