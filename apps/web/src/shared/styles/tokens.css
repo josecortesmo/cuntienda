@@ -1,0 +1,52 @@
+/*
+ * CUNTienda · Design tokens (fuente única)
+ * Dirección: carbón profundo + ámbar. Un solo acento, sin ruido visual.
+ * Web, Android (Capacitor) y Windows (Electron) compilan estos mismos tokens.
+ */
+
+:root {
+  /* Superficies */
+  --bg: #050506;
+  --bg-2: #08080a;
+  --surface: #0b0b0f;
+  --surface-2: #101015;
+  --surface-3: #15151c;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+
+  /* Texto */
+  --fg: #f7f4ec;
+  --fg-soft: #d3cfc4;
+  --muted: #8b8880;
+
+  /* Marca */
+  --gold: #e8c66a;
+  --gold-2: #f8e9b0;
+  --gold-3: #b18e2f;
+  --gold-soft: rgba(232, 198, 106, 0.1);
+  --on-gold: #141003;
+  --gradient-gold: linear-gradient(135deg, #f8e9b0 0%, #e8c66a 45%, #b18e2f 100%);
+
+  /* Estados */
+  --ok: #5bd08a;
+  --ok-soft: rgba(91, 208, 138, 0.12);
+  --bad: #f0736f;
+  --bad-soft: rgba(240, 115, 111, 0.12);
+  --warn: #ecc064;
+  --warn-soft: rgba(236, 192, 100, 0.12);
+
+  /* Forma */
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 22px;
+  --shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  --inset: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  /* Tipografía y táctil */
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', ui-sans-serif, system-ui, -apple-system,
+    Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --touch-target: 44px;
+
+  color-scheme: dark;
+}

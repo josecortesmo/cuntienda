@@ -1,0 +1,474 @@
+import { useEffect, useState, type ReactElement } from 'react';
+import { ApiError, api } from '../../shared/api/client';
+import {
+  Dialog,
+  EmptyState,
+  Spinner,
+  useToast,
+} from '../../shared/ui';
+import { formatDateTime, formatMoney, formatNumber } from '../../shared/lib';
+import type { AuthUser, Indicators, Product, Sale, SaleListItem } from '../../shared/types';
+
+type CartLine = { product: Product; quantity: number };
+
+export function SalesPage({ user }: { user: AuthUser }): ReactElement {
+  const notify = useToast();
+  const isAdmin = user.role === 'ADMIN';
+  const [tab, setTab] = useState<'new' | 'history'>('new');
+
+  // --- Nueva venta ---
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState<Product[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saleError, setSaleError] = useState<string | null>(null);
+
+  // --- Historial ---
+  const [sales, setSales] = useState<SaleListItem[]>([]);
+  const [salesTotal, setSalesTotal] = useState(0);
+  const [salesAmount, setSalesAmount] = useState('0.00');
+  const [salesPage, setSalesPage] = useState(1);
+  const [salesPages, setSalesPages] = useState(1);
+  const [indicators, setIndicators] = useState<Indicators | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Sale | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'new') return;
+    const timer = window.setTimeout(() => {
+      let active = true;
+      setSearching(true);
+      api.products
+        .list({ search: search.trim() || undefined, isActive: true, limit: 12, sortBy: 'name', sortOrder: 'asc' })
+        .then((result) => {
+          if (active) setResults(result.data);
+        })
+        .catch(() => {
+          if (active) setResults([]);
+        })
+        .finally(() => {
+          if (active) setSearching(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [search, tab]);
+
+  useEffect(() => {
+    if (tab !== 'history' || !isAdmin) return;
+    let active = true;
+
+    async function load(): Promise<void> {
+      setHistoryLoading(true);
+      setHistoryError(null);
+      try {
+        const [list, stats] = await Promise.all([
+          api.sales.list({ page: salesPage, limit: 10 }),
+          api.sales.indicators({ groupBy: 'day', topLimit: 5 }),
+        ]);
+        if (!active) return;
+        setSales(list.data);
+        setSalesTotal(list.totals.count);
+        setSalesAmount(list.totals.amount);
+        setSalesPages(list.meta.totalPages || 1);
+        setIndicators(stats);
+      } catch (err) {
+        if (active) setHistoryError(err instanceof ApiError ? err.message : 'No se pudo cargar el historial');
+      } finally {
+        if (active) setHistoryLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [tab, isAdmin, salesPage]);
+
+  function addToCart(product: Product): void {
+    if (product.stock <= 0) {
+      notify('error', 'Ese producto no tiene stock disponible.');
+      return;
+    }
+    setCart((lines) => {
+      const existing = lines.find((line) => line.product.id === product.id);
+      if (existing) {
+        return lines.map((line) =>
+          line.product.id === product.id
+            ? { ...line, quantity: Math.min(999, line.quantity + 1) }
+            : line,
+        );
+      }
+      return [...lines, { product, quantity: 1 }];
+    });
+  }
+
+  function setQuantity(productId: string, quantity: number): void {
+    setCart((lines) =>
+      lines
+        .map((line) =>
+          line.product.id === productId ? { ...line, quantity } : line,
+        )
+        .filter((line) => line.quantity > 0),
+    );
+  }
+
+  const total = cart.reduce((sum, line) => sum + Number(line.product.price) * line.quantity, 0);
+
+  async function submitSale(): Promise<void> {
+    if (cart.length === 0) {
+      setSaleError('Agrega al menos un producto.');
+      return;
+    }
+    setSaleError(null);
+    setSaving(true);
+    try {
+      await api.sales.create({
+        items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+        note: note.trim() || undefined,
+      });
+      notify('success', 'Venta registrada.');
+      setCart([]);
+      setNote('');
+      setSearch('');
+      if (isAdmin) {
+        setSalesPage(1);
+      }
+    } catch (err) {
+      setSaleError(err instanceof ApiError ? err.message : 'No se pudo registrar la venta');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function openDetail(id: string): Promise<void> {
+    setDetailLoading(true);
+    try {
+      const sale = await api.sales.findOne(id);
+      setDetail(sale);
+    } catch (err) {
+      notify('error', err instanceof ApiError ? err.message : 'No se pudo abrir la venta');
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <p className="eyebrow">Mostrador</p>
+          <h1>Ventas</h1>
+          <p className="muted">Registra una venta o consulta el historial.</p>
+        </div>
+        <div className="page-actions">
+          <div className="tabs" role="tablist" aria-label="Secciones de ventas">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'new'}
+              className={tab === 'new' ? 'tab is-active' : 'tab'}
+              onClick={() => setTab('new')}
+            >
+              Nueva venta
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'history'}
+                className={tab === 'history' ? 'tab is-active' : 'tab'}
+                onClick={() => setTab('history')}
+              >
+                Historial
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {tab === 'new' && (
+        <div className="sale-layout">
+          <section className="card">
+            <header className="card-head">
+              <h2>Agregar productos</h2>
+              <span className="muted small">{searching ? 'Buscando…' : `${results.length} resultados`}</span>
+            </header>
+
+            <label className="search">
+              <span className="sr-only">Buscar producto para vender</span>
+              <input
+                type="search"
+                placeholder="Buscar producto por nombre o SKU…"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+
+            {results.length === 0 ? (
+              <EmptyState title="Sin resultados" description="Prueba con otro nombre o SKU." />
+            ) : (
+              <ul className="list">
+                {results.map((product) => (
+                  <li className="list-row" key={product.id}>
+                    <div>
+                      <p className="list-title">{product.name}</p>
+                      <p className="muted small">
+                        {product.sku} · stock {product.stock}
+                      </p>
+                    </div>
+                    <div className="row-inline">
+                      <strong>{formatMoney(product.price)}</strong>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => addToCart(product)}
+                        disabled={product.stock <= 0}
+                      >
+                        Agregar
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="card">
+            <header className="card-head">
+              <h2>Venta actual</h2>
+              <span className="muted small">{cart.length} línea{cart.length === 1 ? '' : 's'}</span>
+            </header>
+
+            {cart.length === 0 ? (
+              <EmptyState title="Carrito vacío" description="Agrega productos desde la izquierda." />
+            ) : (
+              <ul className="list">
+                {cart.map((line) => (
+                  <li className="list-row" key={line.product.id}>
+                    <div>
+                      <p className="list-title">{line.product.name}</p>
+                      <p className="muted small">{formatMoney(line.product.price)} c/u</p>
+                    </div>
+                    <div className="row-inline">
+                      <div className="stepper">
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(line.product.id, line.quantity - 1)}
+                          aria-label={`Quitar una unidad de ${line.product.name}`}
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          min={1}
+                          max={999}
+                          value={line.quantity}
+                          onChange={(event) =>
+                            setQuantity(line.product.id, Math.max(1, Math.min(999, Number(event.target.value) || 1)))
+                          }
+                          aria-label={`Cantidad de ${line.product.name}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(line.product.id, line.quantity + 1)}
+                          aria-label={`Agregar una unidad de ${line.product.name}`}
+                        >
+                          +
+                        </button>
+                      </div>
+                      <strong className="mono">{formatMoney(Number(line.product.price) * line.quantity)}</strong>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <label className="field">
+              <span>Nota (opcional)</span>
+              <input
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                maxLength={200}
+                placeholder="Ej. cliente frecuente, observación…"
+              />
+            </label>
+
+            {saleError && <p className="form-error" role="alert">{saleError}</p>}
+
+            <div className="sale-total">
+              <span>Total</span>
+              <strong>{formatMoney(total)}</strong>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-gold btn-block"
+              onClick={() => void submitSale()}
+              disabled={saving || cart.length === 0}
+            >
+              {saving ? <><Spinner /> Registrando…</> : 'Registrar venta'}
+            </button>
+          </section>
+        </div>
+      )}
+
+      {tab === 'history' && isAdmin && (
+        <>
+          {historyError && <p className="form-error" role="alert">{historyError}</p>}
+
+          <section className="kpis">
+            <article className="kpi">
+              <p className="kpi-label">Tickets</p>
+              <p className="kpi-value">{formatNumber(salesTotal)}</p>
+            </article>
+            <article className="kpi">
+              <p className="kpi-label">Monto total</p>
+              <p className="kpi-value">{formatMoney(salesAmount)}</p>
+            </article>
+            <article className="kpi">
+              <p className="kpi-label">Ticket promedio</p>
+              <p className="kpi-value">{indicators ? formatMoney(indicators.averageTicket) : '—'}</p>
+            </article>
+          </section>
+
+          <section className="card">
+            <header className="card-head">
+              <h2>Últimas ventas</h2>
+              {historyLoading && <Spinner />}
+            </header>
+
+            {!historyLoading && sales.length === 0 ? (
+              <EmptyState title="Sin ventas" description="Aún no se ha registrado ninguna venta." />
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Vendedor</th>
+                      <th className="num">Ítems</th>
+                      <th className="num">Total</th>
+                      <th className="actions-col">Detalle</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sales.map((sale) => (
+                      <tr key={sale.id}>
+                        <td>{formatDateTime(sale.createdAt)}</td>
+                        <td>{sale.userName}</td>
+                        <td className="num">{sale.itemsCount}</td>
+                        <td className="num">{formatMoney(sale.total)}</td>
+                        <td className="actions-col">
+                          <button type="button" className="link-btn" onClick={() => void openDetail(sale.id)}>
+                            Ver
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <nav className="pager" aria-label="Paginación de ventas">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={salesPage <= 1}
+                onClick={() => setSalesPage((value) => Math.max(1, value - 1))}
+              >
+                Anterior
+              </button>
+              <span className="muted small">
+                Página {salesPage} de {salesPages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={salesPage >= salesPages}
+                onClick={() => setSalesPage((value) => Math.min(salesPages, value + 1))}
+              >
+                Siguiente
+              </button>
+            </nav>
+          </section>
+
+          {indicators && indicators.topProducts.length > 0 && (
+            <section className="card">
+              <header className="card-head">
+                <h2>Más vendidos</h2>
+                <span className="muted small">Últimos 30 días</span>
+              </header>
+              <ul className="list">
+                {indicators.topProducts.map((item, index) => (
+                  <li className="list-row" key={item.productId}>
+                    <div className="row-inline">
+                      <span className="rank">{index + 1}</span>
+                      <div>
+                        <p className="list-title">{item.name}</p>
+                        <p className="muted small">{item.quantity} unidades</p>
+                      </div>
+                    </div>
+                    <strong>{formatMoney(item.amount)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+
+      {detailLoading && <p className="muted"><Spinner /> Abriendo venta…</p>}
+
+      {detail && (
+        <Dialog
+          title="Detalle de venta"
+          onClose={() => setDetail(null)}
+          footer={
+            <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)}>
+              Cerrar
+            </button>
+          }
+        >
+          <p className="muted small">
+            {formatDateTime(detail.createdAt)} · {detail.userName ?? '—'}
+          </p>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th className="num">Cant.</th>
+                  <th className="num">Precio</th>
+                  <th className="num">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.items.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.productName}</td>
+                    <td className="num">{item.quantity}</td>
+                    <td className="num">{formatMoney(item.unitPrice)}</td>
+                    <td className="num">{formatMoney(item.subtotal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {detail.note && <p className="muted small">Nota: {detail.note}</p>}
+          <p className="sale-total">
+            <span>Total</span>
+            <strong>{formatMoney(detail.total)}</strong>
+          </p>
+        </Dialog>
+      )}
+    </div>
+  );
+}

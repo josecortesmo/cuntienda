@@ -1,0 +1,80 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const EMAIL = process.env.E2E_EMAIL ?? 'admin@cuntienda.local';
+const PASSWORD = process.env.E2E_PASSWORD ?? 'Admin1234';
+
+async function login(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.fill('#login-email', EMAIL);
+  await page.fill('#login-password', PASSWORD);
+  await page.click('form button[type=submit]');
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
+}
+
+test.describe('Autenticación y sesión', () => {
+  test('login con credenciales válidas', async ({ page }) => {
+    await login(page);
+    await expect(page.getByText('API y BD conectadas')).toBeVisible();
+  });
+
+  test('la sesión no persiste al recargar (memoria)', async ({ page }) => {
+    await login(page);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+  });
+});
+
+test.describe('Productos (Elizabeth)', () => {
+  test('lista productos existentes', async ({ page }) => {
+    await login(page);
+    await page
+      .getByRole('navigation', { name: 'Navegación principal' })
+      .getByRole('button', { name: 'Productos', exact: true })
+      .click();
+    await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByText('CAF-500')).toBeVisible();
+  });
+
+  test('abre el alta y valida campos obligatorios', async ({ page }) => {
+    await login(page);
+    await page
+      .getByRole('navigation', { name: 'Navegación principal' })
+      .getByRole('button', { name: 'Productos', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Nuevo producto' }).click();
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByText('Debe tener al menos 3 caracteres.').first()).toBeVisible();
+  });
+
+  test('sin overflow horizontal en móvil', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+  });
+});
+
+test.describe('Catálogo vivo (desarrollo)', () => {
+  test('está disponible y muestra variantes', async ({ page }) => {
+    await login(page);
+    await page.getByRole('button', { name: 'Catálogo UI', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Catálogo de componentes', level: 1 })).toBeVisible();
+    await expect(page.getByText('Botones')).toBeVisible();
+  });
+});
+
+test.describe('Usuarios (Elizabeth)', () => {
+  test('lista usuarios y muestra el rol', async ({ page }) => {
+    await login(page);
+    await page
+      .getByRole('navigation', { name: 'Navegación principal' })
+      .getByRole('button', { name: 'Usuarios', exact: true })
+      .click();
+    await expect(page.getByRole('heading', { name: 'Usuarios', level: 1 })).toBeVisible();
+    await expect(page.getByRole('main').getByText(EMAIL)).toBeVisible();
+    await expect(page.getByText('Administrador').first()).toBeVisible();
+  });
+});
