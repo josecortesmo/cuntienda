@@ -6,6 +6,7 @@ const apiTarget = process.env.VITE_API_URL ?? 'http://localhost:3100';
 const usePolling = process.env.CHOKIDAR_USEPOLLING === 'true';
 
 export default defineConfig({
+  base: './',
   plugins: [react()],
   server: {
     host: '0.0.0.0',

@@ -1,17 +1,23 @@
-# Cuntienda - produccion (Docker Compose)
-# Uso: docker compose -f docker-compose.prod.yml up -d --build
-# Requiere .env con DB_*, API_PROD_PORT/WEB_PROD_PORT y CORS_ORIGIN del dominio real.
+
+# CUNTienda - Produccion (Docker Compose)
+#
+# Construye las imagenes de produccion de API y web.
+# Utilizar credenciales independientes del ambiente de desarrollo.
+#
+# Uso:
+# docker compose -f docker-compose.prod.yml up -d --build
 
 name: cuntienda-prod
 
 services:
+  # Base de datos PostgreSQL
   db:
     image: postgres:16-alpine
-    container_name: cuntienda-db
+    container_name: cuntienda-prod-db
     restart: always
     environment:
       POSTGRES_USER: ${DB_USER:-cuntienda}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requerido}
       POSTGRES_DB: ${DB_NAME:-cuntienda}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -25,21 +31,20 @@ services:
       timeout: 5s
       retries: 5
 
+  # Backend NestJS
   api:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
       target: production
-    # Tag propio para no colisionar con la imagen del entorno de desarrollo
-    # (Compose nombra las imagenes de dev como "cuntienda-api", que es el mismo
-    # tag que "cuntienda-api:latest").
     image: cuntienda-api:prod
-    container_name: cuntienda-api
+    container_name: cuntienda-prod-api
     restart: always
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_URL: postgresql://${DB_USER:-cuntienda}:${DB_PASSWORD:-change-me}@db:5432/${DB_NAME:-cuntienda}
+      DATABASE_URL: postgresql://${DB_USER:-cuntienda}:${DB_PASSWORD:?DB_PASSWORD requerido}@db:5432/${DB_NAME:-cuntienda}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET requerido}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8180}
     ports:
       - "${API_PROD_PORT:-3101}:3000"
@@ -59,13 +64,14 @@ services:
       retries: 12
       start_period: 60s
 
+  # Aplicacion web React + nginx
   web:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
       target: production
     image: cuntienda-web:prod
-    container_name: cuntienda-web
+    container_name: cuntienda-prod-web
     restart: always
     ports:
       - "${WEB_PROD_PORT:-8180}:80"
@@ -73,7 +79,14 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "--spider",
+          "http://127.0.0.1/healthz",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -81,4 +94,4 @@ services:
 
 volumes:
   pgdata:
-    name: cuntienda_pgdata
+    name: cuntienda_prod_pgdata

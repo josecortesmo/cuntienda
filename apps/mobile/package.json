@@ -1,0 +1,20 @@
+
+{
+  "name": "@cuntienda/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplicación Android de CUNTienda mediante Capacitor",
+  "scripts": {
+    "build": "node build.cjs",
+    "sync": "node build.cjs && cap sync android",
+    "open": "cap open android",
+    "dev": "node build.cjs && cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

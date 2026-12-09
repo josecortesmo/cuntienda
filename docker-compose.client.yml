@@ -1,18 +1,25 @@
-# Cuntienda - instalacion en host destino (sin codigo fuente ni build)
-# Requiere imagenes ya construidas: cuntienda-api:latest y cuntienda-web:latest
-# Uso: docker compose -f docker-compose.client.yml up -d
-# Nombres de contenedor propios para no colisionar con el entorno de desarrollo.
+
+# CUNTienda - Instalacion en host destino
+#
+# No requiere codigo fuente ni compilacion local.
+# Requiere las imagenes previamente construidas:
+# - cuntienda-api:prod
+# - cuntienda-web:prod
+#
+# Uso:
+# docker compose -f docker-compose.client.yml up -d
 
 name: cuntienda-client
 
 services:
+  # Base de datos PostgreSQL
   db:
     image: postgres:16-alpine
     container_name: cuntienda-client-db
     restart: always
     environment:
       POSTGRES_USER: ${DB_USER:-cuntienda}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requerido}
       POSTGRES_DB: ${DB_NAME:-cuntienda}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -26,6 +33,7 @@ services:
       timeout: 5s
       retries: 5
 
+  # Backend NestJS
   api:
     image: cuntienda-api:prod
     container_name: cuntienda-client-api
@@ -33,7 +41,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_URL: postgresql://${DB_USER:-cuntienda}:${DB_PASSWORD:-change-me}@db:5432/${DB_NAME:-cuntienda}
+      DATABASE_URL: postgresql://${DB_USER:-cuntienda}:${DB_PASSWORD:?DB_PASSWORD requerido}@db:5432/${DB_NAME:-cuntienda}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET requerido}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8180}
     ports:
       - "${API_PROD_PORT:-3101}:3000"
@@ -53,6 +62,7 @@ services:
       retries: 12
       start_period: 60s
 
+  # Aplicacion web React + nginx
   web:
     image: cuntienda-web:prod
     container_name: cuntienda-client-web
@@ -63,7 +73,14 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "--spider",
+          "http://127.0.0.1/healthz",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3
