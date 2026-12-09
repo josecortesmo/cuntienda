@@ -352,6 +352,24 @@ Su contenido no fue inspeccionado en esta actualización.
 Las capturas de las nuevas aplicaciones Android y Windows
 deberán incorporarse como evidencias adicionales.
 
+### 12.2 Inventario del backend implementado
+
+El backend es el único componente que expone las reglas
+de negocio; los tres clientes consumen la misma API REST.
+
+| Elemento | Estado | Evidencia |
+|---|---|---|
+| Modelo de datos | 4 entidades (`User`, `Product`, `Sale`, `SaleItem`) y `AuditLog` | `DATABASE-MODEL.md` |
+| Migración inicial | `20261206013827_init` aplicada | `../../apps/api/prisma/migrations/` |
+| Endpoints | 20: 3 de autenticación, 6 de usuarios, 6 de productos, 4 de ventas y 1 de salud | `API-ENDPOINTS.md` |
+| Casos de uso | Requisitos funcionales cubiertos por módulo | `USE-CASES.md` |
+| Datos iniciales | Usuario administrador de seed | `../../apps/api/prisma/seed.ts` |
+| Verificación funcional | 33 de 33 pruebas E2E y 45 de 45 validaciones de contrato | `TEST-PLAN.md`, `E2E-API.md` |
+| Regla de negocio crítica | La venta valida stock dentro de una transacción; no admite stock negativo | `../../apps/api/src/sales/` |
+
+La documentación del contrato se publica con Swagger en
+`/api/docs` cuando la API está en ejecución.
+
 ## 13. Aportes a ISO 9001
 
 | Aspecto evaluado | Avance actual | Estado |

@@ -4,16 +4,22 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
+const MIN_SECRET_LENGTH = 32;
+
 @Module({
   imports: [
     JwtModule.registerAsync({
       global: true,
       useFactory: () => {
-        const secret = process.env.JWT_SECRET;
+        const secret = process.env.JWT_SECRET?.trim();
 
-        if (secret?.length !== 64 || /[^a-f0-9]/i.test(secret)) {
+        if (!secret) {
+          throw new Error('JWT_SECRET no esta configurado en el entorno.');
+        }
+
+        if (secret.length < MIN_SECRET_LENGTH) {
           throw new Error(
-            'JWT_SECRET debe contener 64 caracteres hexadecimales.',
+            `JWT_SECRET debe tener al menos ${MIN_SECRET_LENGTH} caracteres.`,
           );
         }
 

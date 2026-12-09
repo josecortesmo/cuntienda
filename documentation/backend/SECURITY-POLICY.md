@@ -96,15 +96,15 @@ en el entorno del backend.
 
 ### 6.1. Configuración JWT
 
-JWT_SECRET debe contener exactamente 64 caracteres
-hexadecimales generados criptográficamente.
+JWT_SECRET debe tener al menos 32 caracteres y se
+recomienda generarlo con 32 bytes aleatorios
+(64 caracteres hexadecimales).
 
 NestJS rechaza el inicio cuando el secreto:
 
 - No está configurado.
 - Está vacío.
-- Tiene una longitud diferente a la requerida.
-- Contiene caracteres no hexadecimales.
+- Tiene menos de 32 caracteres.
 
 No se permite utilizar un secreto predeterminado
 conocido como alternativa.
@@ -161,7 +161,9 @@ continúan pendientes.
 
 ## 7. Protección de contraseñas
 
-Las contraseñas de usuarios se protegen mediante Argon2.
+Las contraseñas se almacenan con Argon2id mediante la
+librería `argon2`; los hashes persistidos tienen el
+prefijo `$argon2id$`.
 
 Se establecen las siguientes disposiciones:
 
@@ -441,7 +443,7 @@ impacto y riesgo residual de cada escenario.
 | A.8.13 | Copias de seguridad | Pendiente de verificación |
 | A.8.15 | Registro de eventos | Implementación parcial |
 | A.8.16 | Monitoreo | Healthcheck operativo |
-| A.8.24 | Uso de criptografía | Implementación parcial |
+| A.8.24 | Uso de criptografía | Argon2id en contraseñas y JWT HS256 |
 | A.8.25 | Ciclo de vida seguro | Implementación parcial |
 | A.8.28 | Codificación segura | Implementación parcial |
 | A.8.32 | Gestión de cambios | Implementación parcial |

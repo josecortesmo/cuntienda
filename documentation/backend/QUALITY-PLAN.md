@@ -82,6 +82,25 @@ de alineación y las evidencias disponibles.
 Las herramientas previstas deberán incorporarse conforme
 avance la implementación de las funcionalidades.
 
+### 5.1. Verificación ejecutable
+
+Una norma solo se marca como cumplida cuando su evidencia
+existe en el repositorio y se puede ejecutar. Los comandos
+de verificación del backend son:
+
+| Comando | Directorio | Resultado esperado |
+|---|---|---|
+| `npm run lint` | `apps/api` | 0 errores |
+| `npm test` | `apps/api` | pruebas en verde |
+| `npm run build` | `apps/api` | compilación correcta |
+| `npm run prisma:generate` | `apps/api` | cliente generado sin errores |
+| `npm run build` | `apps/web` | bundle en `dist/` |
+| Workflow `ci` | GitHub Actions | jobs de backend y clientes en verde |
+
+Un documento que describe la práctica no sustituye
+la práctica: si el comando no se ejecutó, el criterio
+no se considera cumplido.
+
 ## 6. Principios de desarrollo
 
 - Aplicar principios de código limpio.
