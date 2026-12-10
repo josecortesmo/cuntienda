@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { AuditAction, AuditEntity, Prisma } from '@prisma/client';
+import { AuditAction, AuditEntity, PaymentMethod, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSaleDto, IndicatorsQueryDto, QuerySalesDto } from './sales.dto';
@@ -67,7 +67,7 @@ export class SalesService {
       }
 
       return tx.sale.create({
-        data: { userId, note: dto.note, total, items: { create: items } },
+        data: { userId, note: dto.note, total, paymentMethod: dto.paymentMethod, items: { create: items } },
         include: { items: true, user: { select: { fullName: true } } },
       });
     });
@@ -75,6 +75,7 @@ export class SalesService {
     await this.audit.log(userId, AuditAction.SALE, AuditEntity.SALE, sale.id, {
       total: money(sale.total),
       items: sale.items.length,
+      paymentMethod: sale.paymentMethod,
     });
 
     return this.presentSale(sale);
@@ -109,6 +110,7 @@ export class SalesService {
         userId: row.userId,
         userName: row.user.fullName,
         total: money(row.total),
+        paymentMethod: row.paymentMethod,
         itemsCount: row._count.items,
         createdAt: row.createdAt,
       })),
@@ -191,6 +193,7 @@ export class SalesService {
     id: string;
     userId: string;
     total: Prisma.Decimal;
+    paymentMethod: PaymentMethod;
     note: string | null;
     createdAt: Date;
     updatedById: string | null;
@@ -210,6 +213,7 @@ export class SalesService {
       userId: sale.userId,
       userName: sale.user?.fullName,
       total: money(sale.total),
+      paymentMethod: sale.paymentMethod,
       note: sale.note,
       createdAt: sale.createdAt,
       updatedById: sale.updatedById,

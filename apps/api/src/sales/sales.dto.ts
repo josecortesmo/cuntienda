@@ -1,9 +1,11 @@
 import { Type } from 'class-transformer';
+import { PaymentMethod } from '@prisma/client';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -37,6 +39,10 @@ export class CreateSaleDto {
   @IsString()
   @MaxLength(200)
   note?: string;
+
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
 }
 
 export class QuerySalesDto {
