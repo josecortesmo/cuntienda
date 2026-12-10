@@ -103,6 +103,7 @@ erDiagram
         uuid user_id FK
         uuid updated_by FK
         numeric total
+        PaymentMethod payment_method
         text note
         timestamptz created_at
     }
@@ -138,6 +139,13 @@ classDiagram
         <<enumeration>>
         ADMIN
         CASHIER
+    }
+
+    class PaymentMethod {
+        <<enumeration>>
+        CASH
+        TRANSFER
+        CARD
     }
 
     class AuditAction {
@@ -288,6 +296,7 @@ classDiagram
 | user_id | UUID | no | — | Usuario que registró la venta (creador) |
 | updated_by | UUID | sí | null | Último usuario que la modificó (no se edita) |
 | total | NUMERIC(12,2) | no | — | Suma de subtotales |
+| payment_method | PaymentMethod | no | CASH | CASH, TRANSFER o CARD |
 | note | TEXT | sí | null | Observación |
 | created_at | TIMESTAMPTZ | no | now() | Fecha de la venta |
 

@@ -12,6 +12,12 @@ enum Role {
   CASHIER
 }
 
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+}
+
 enum AuditAction {
   CREATE
   UPDATE
@@ -79,6 +85,7 @@ model Sale {
   updatedById String?  @map("updated_by") @db.Uuid
   updatedBy   User?    @relation("SaleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   total       Decimal  @db.Decimal(12, 2)
+  paymentMethod PaymentMethod @default(CASH) @map("payment_method")
   note        String?
   createdAt   DateTime @default(now()) @map("created_at")
   items       SaleItem[]

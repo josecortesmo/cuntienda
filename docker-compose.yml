@@ -80,7 +80,7 @@ services:
       [
         "sh",
         "-c",
-        "sh /usr/local/bin/docker-ensure-deps.sh && rm -rf dist/* tsconfig.tsbuildinfo && npm run start:dev",
+        "sh /usr/local/bin/docker-ensure-deps.sh && npx prisma migrate deploy && rm -rf dist/* tsconfig.tsbuildinfo && npm run start:dev",
       ]
 
   # Aplicacion web React + Vite

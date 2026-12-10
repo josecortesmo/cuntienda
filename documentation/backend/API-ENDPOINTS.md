@@ -293,7 +293,8 @@ Request:
     { "productId": "uuid-1", "quantity": 2 },
     { "productId": "uuid-2", "quantity": 1 }
   ],
-  "note": "Venta de mostrador"
+  "note": "Venta de mostrador",
+  "paymentMethod": "TRANSFER"
 }
 ```
 
@@ -305,6 +306,7 @@ DTO `CreateSaleDto`:
 | `items[].productId` | `@IsUUID`                                                                      |
 | `items[].quantity`  | `@IsInt`, `@Min(1)`, `@Max(999)`                                           |
 | `note`              | `@IsOptional`, `@MaxLength(200)`                                             |
+| `paymentMethod`     | `@IsOptional`, `@IsEnum(PaymentMethod)`: `CASH` \| `TRANSFER` \| `CARD`. Default `CASH` |
 
 El `unitPrice` **no** lo envía el cliente: se toma del producto en la transacción.
 
@@ -315,6 +317,7 @@ Response 201:
   "id": "uuid-sale",
   "userId": "uuid-user",
   "total": "36000.00",
+  "paymentMethod": "TRANSFER",
   "note": "Venta de mostrador",
   "createdAt": "2026-12-05T23:00:00.000Z",
   "updatedById": null,
@@ -328,6 +331,7 @@ Response 201:
 ```
 
 El `unitCost` se guarda en la base pero **no se expone** en la venta (dato de margen).
+El método de pago es una lista fija (`CASH`, `TRANSFER`, `CARD`); si se omite, la base aplica `CASH`. La UI los rotula Efectivo, Transferencia y Tarjeta.
 Si el mismo `productId` llega repetido, el servicio consolida cantidades o responde 400.
 
 Errores: 400 · 401 · 404 producto inexistente o inactivo · 409 stock insuficiente.
@@ -342,7 +346,8 @@ Response 200:
 {
   "data": [
     { "id": "uuid-sale", "userId": "uuid-user", "userName": "Cajero 1",
-      "total": "36000.00", "itemsCount": 2, "createdAt": "2026-12-05T23:00:00.000Z" }
+      "total": "36000.00", "paymentMethod": "TRANSFER", "itemsCount": 2,
+      "createdAt": "2026-12-05T23:00:00.000Z" }
   ],
   "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 },
   "totals": { "count": 1, "amount": "36000.00" }
