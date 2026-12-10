@@ -83,7 +83,8 @@ describe('ProductsPage', () => {
     await user.click(screen.getByRole('button', { name: /nuevo producto/i }));
     await user.click(screen.getByRole('button', { name: /guardar/i }));
 
-    expect((await screen.findAllByText('Debe tener al menos 3 caracteres.')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('El SKU es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByText('El nombre es obligatorio.')).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
   });
 

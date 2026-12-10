@@ -17,7 +17,13 @@ import {
   useToast,
   type DataColumn,
 } from '../../shared/ui';
-import { formatDateTime, formatNumber, isValidEmail, validateText } from '../../shared/lib';
+import { formatDateTime, formatNumber } from '../../shared/lib';
+import {
+  validateEmailAddress,
+  validateNewPassword,
+  validatePersonName,
+} from '../../shared/validation';
+import { maskEmail, maskPassword, maskPersonName } from '../../shared/inputMasks';
 import type { AuthUser, Role, UserItem } from '../../shared/types';
 
 /**
@@ -143,18 +149,20 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
   async function submitCreate(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const next: Errors = {};
-    const nameError = validateText(createForm.fullName, 3, 120);
-    if (nameError) next.fullName = nameError;
-    if (!isValidEmail(createForm.email)) next.email = 'Ingresa un correo válido.';
-    if (createForm.password.length < 8) next.password = 'Mínimo 8 caracteres.';
+    const name = validatePersonName(createForm.fullName);
+    if (name.error) next.fullName = name.error;
+    const email = validateEmailAddress(createForm.email);
+    if (email.error) next.email = email.error;
+    const passwordError = validateNewPassword(createForm.password);
+    if (passwordError) next.password = passwordError;
     setCreateErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (name.value === null || email.value === null || passwordError !== null) return;
 
     setBusy(true);
     try {
       await api.users.create({
-        fullName: createForm.fullName.trim(),
-        email: createForm.email.trim(),
+        fullName: name.value,
+        email: email.value,
         password: createForm.password,
         role: createForm.role,
       });
@@ -177,16 +185,16 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
   async function submitEdit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!editing) return;
-    const nameError = validateText(editForm.fullName, 3, 120);
-    if (nameError) {
-      setEditError(nameError);
+    const name = validatePersonName(editForm.fullName);
+    if (name.error || name.value === null) {
+      setEditError(name.error);
       return;
     }
     setEditError(null);
     setBusy(true);
     try {
       await api.users.update(editing.id, {
-        fullName: editForm.fullName.trim(),
+        fullName: name.value,
         role: editForm.role,
         isActive: editForm.isActive,
       });
@@ -203,8 +211,9 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
   async function submitReset(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!resetting) return;
-    if (newPassword.length < 8) {
-      setResetError('Mínimo 8 caracteres.');
+    const passwordError = validateNewPassword(newPassword);
+    if (passwordError) {
+      setResetError(passwordError);
       return;
     }
     setResetError(null);
@@ -327,7 +336,9 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
               value={createForm.fullName}
               onChange={(value) => setCreateForm({ ...createForm, fullName: value })}
               error={createErrors.fullName}
+              hint="3 a 120 caracteres. Se eliminan espacios extra."
               maxLength={120}
+              mask={(value) => maskPersonName(value, 120)}
               required
             />
             <TextField
@@ -337,7 +348,10 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
               value={createForm.email}
               onChange={(value) => setCreateForm({ ...createForm, email: value })}
               error={createErrors.email}
+              hint="Se guarda en minúsculas."
               autoComplete="off"
+              maxLength={254}
+              mask={(value) => maskEmail(value, 254)}
               required
             />
             <PasswordField
@@ -347,6 +361,9 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
               onChange={(value) => setCreateForm({ ...createForm, password: value })}
               autoComplete="new-password"
               error={createErrors.password}
+              hint="Mínimo 8, con letra y número, sin espacios."
+              maxLength={72}
+              mask={(value) => maskPassword(value, 72)}
               required
             />
             <Select
@@ -382,7 +399,9 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
               value={editForm.fullName}
               onChange={(value) => setEditForm({ ...editForm, fullName: value })}
               error={editError}
+              hint="3 a 120 caracteres. Se eliminan espacios extra."
               maxLength={120}
+              mask={(value) => maskPersonName(value, 120)}
               required
             />
             <Select
@@ -432,6 +451,9 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
                 onChange={setNewPassword}
                 autoComplete="new-password"
                 error={resetError}
+                hint="Mínimo 8, con letra y número, sin espacios."
+                maxLength={72}
+                mask={(value) => maskPassword(value, 72)}
                 required
                 autoFocus
               />

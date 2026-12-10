@@ -16,14 +16,15 @@ import {
   useToast,
   type DataColumn,
 } from '../../shared/ui';
+import { canManageProducts, formatMoney, formatNumber } from '../../shared/lib';
 import {
-  canManageProducts,
-  formatMoney,
-  formatNumber,
-  parseAmount,
-  parseInteger,
-  validateText,
-} from '../../shared/lib';
+  LIMITS,
+  validateAmountField,
+  validateIntegerField,
+  validateProductName,
+  validateSku,
+} from '../../shared/validation';
+import { maskProductName, maskSku } from '../../shared/inputMasks';
 import type { AuthUser, Product } from '../../shared/types';
 
 /**
@@ -170,32 +171,39 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
 
   function validate(): { payload: ProductPayload | null; errors: FormErrors } {
     const next: FormErrors = {};
-    const skuError = validateText(form.sku, 3, 40);
-    if (skuError) next.sku = skuError;
-    const nameError = validateText(form.name, 3, 120);
-    if (nameError) next.name = nameError;
 
-    const cost = parseAmount(form.cost);
-    if (cost === null) next.cost = 'Monto inválido (máximo 2 decimales).';
-    const price = parseAmount(form.price);
-    if (price === null) next.price = 'Monto inválido (máximo 2 decimales).';
-    const stock = parseInteger(form.stock);
-    if (stock === null) next.stock = 'Debe ser un entero mayor o igual a 0.';
-    const minStock = parseInteger(form.minStock);
-    if (minStock === null) next.minStock = 'Debe ser un entero mayor o igual a 0.';
+    const sku = validateSku(form.sku);
+    if (sku.error) next.sku = sku.error;
+    const name = validateProductName(form.name);
+    if (name.error) next.name = name.error;
+    const cost = validateAmountField(form.cost);
+    if (cost.error) next.cost = cost.error;
+    const price = validateAmountField(form.price);
+    if (price.error) next.price = price.error;
+    const stock = validateIntegerField(form.stock, 'El stock', LIMITS.stockMax);
+    if (stock.error) next.stock = stock.error;
+    const minStock = validateIntegerField(form.minStock, 'El stock mínimo', LIMITS.stockMax);
+    if (minStock.error) next.minStock = minStock.error;
 
-    if (Object.keys(next).length > 0) {
+    if (
+      sku.value === null ||
+      name.value === null ||
+      cost.value === null ||
+      price.value === null ||
+      stock.value === null ||
+      minStock.value === null
+    ) {
       return { payload: null, errors: next };
     }
 
     return {
       payload: {
-        sku: form.sku.trim(),
-        name: form.name.trim(),
-        cost: cost as number,
-        price: price as number,
-        stock: stock as number,
-        minStock: minStock as number,
+        sku: sku.value,
+        name: name.value,
+        cost: cost.value,
+        price: price.value,
+        stock: stock.value,
+        minStock: minStock.value,
       },
       errors: {},
     };
@@ -333,7 +341,9 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
               value={form.sku}
               onChange={(value) => setForm({ ...form, sku: value })}
               error={errors.sku}
-              maxLength={40}
+              hint="3 a 25 caracteres. Letras, números y guiones."
+              maxLength={25}
+              mask={(value) => maskSku(value, 25)}
               required
             />
             <TextField
@@ -342,7 +352,9 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
               value={form.name}
               onChange={(value) => setForm({ ...form, name: value })}
               error={errors.name}
-              maxLength={120}
+              hint="3 a 50 caracteres. Se eliminan espacios extra."
+              maxLength={50}
+              mask={(value) => maskProductName(value, 50)}
               required
             />
             <NumberField
@@ -369,6 +381,8 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
               value={form.stock}
               onChange={(value) => setForm({ ...form, stock: value })}
               step={1}
+              maxDigits={8}
+              hint="Hasta 99.000.000."
               error={errors.stock}
               required
             />
@@ -378,6 +392,8 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
               value={form.minStock}
               onChange={(value) => setForm({ ...form, minStock: value })}
               step={1}
+              maxDigits={8}
+              hint="Hasta 99.000.000."
               error={errors.minStock}
               required
             />

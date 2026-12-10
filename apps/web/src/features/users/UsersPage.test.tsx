@@ -103,8 +103,8 @@ describe('UsersPage', () => {
     await user.click(screen.getByRole('button', { name: /nuevo usuario/i }));
     await user.click(screen.getByRole('button', { name: /^crear$/i }));
 
-    expect(await screen.findByText('Ingresa un correo válido.')).toBeInTheDocument();
-    expect(screen.getByText('Mínimo 8 caracteres.')).toBeInTheDocument();
+    expect(await screen.findByText('El correo es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByText('La contraseña es obligatoria.')).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
   });
 });

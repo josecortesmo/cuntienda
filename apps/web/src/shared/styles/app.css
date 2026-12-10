@@ -866,6 +866,12 @@ input[type='search'] {
   background: var(--gold-soft);
 }
 
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  background: transparent;
+}
+
 .stepper input {
   width: 46px;
   border: none;
@@ -1012,6 +1018,67 @@ input[type='search'] {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+}
+
+.confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Textos largos: se parten en varias líneas y nunca empujan el layout. */
+.card {
+  min-width: 0;
+}
+
+.list-row > div,
+.confirm-body .list-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list-title {
+  overflow-wrap: anywhere;
+}
+
+.list-row > .row-inline:last-child {
+  flex-shrink: 0;
+}
+
+.row-inline > div {
+  min-width: 0;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.table-compact {
+  min-width: 0;
+}
+
+.table-compact th,
+.table-compact td {
+  white-space: normal;
+}
+
+.modal {
+  overflow-x: hidden;
+}
+
+.modal-body {
+  min-width: 0;
+}
+
+.table-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.page > *,
+.grid-2 > *,
+.sale-layout > * {
+  min-width: 0;
 }
 
 .modal-foot {

@@ -44,7 +44,7 @@ test.describe('Productos (Elizabeth)', () => {
       .click();
     await page.getByRole('button', { name: 'Nuevo producto' }).click();
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.getByText('Debe tener al menos 3 caracteres.').first()).toBeVisible();
+    await expect(page.getByText('El SKU es obligatorio.')).toBeVisible();
   });
 
   test('sin overflow horizontal en móvil', async ({ page }) => {
@@ -54,6 +54,39 @@ test.describe('Productos (Elizabeth)', () => {
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(overflow).toBe(false);
+  });
+});
+
+test.describe('Ventas (Steven, provisional)', () => {
+  test('avisa al registrar sin productos y no abre confirmación', async ({ page }) => {
+    await login(page);
+    await page
+      .getByRole('navigation', { name: 'Navegación principal' })
+      .getByRole('button', { name: 'Ventas', exact: true })
+      .click();
+
+    await expect(page.getByText('Agrega al menos un producto a la venta.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Registrar venta' }).click();
+    await expect(page.getByText('Agrega al menos un producto a la venta.')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('pide confirmación antes de registrar y permite cancelar', async ({ page }) => {
+    await login(page);
+    await page
+      .getByRole('navigation', { name: 'Navegación principal' })
+      .getByRole('button', { name: 'Ventas', exact: true })
+      .click();
+
+    await page.getByRole('button', { name: 'Agregar' }).first().click();
+    await page.getByRole('button', { name: 'Registrar venta' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Confirmar venta' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('¿Seguro que deseas registrar esta venta?')).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
 

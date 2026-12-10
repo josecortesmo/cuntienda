@@ -35,19 +35,17 @@ apps/web/src/
 
 | Script | Comando | Resultado |
 |---|---|---|
-| `npm run lint` | `oxlint src --deny-warnings` | **0 errores, 0 warnings** |
+| `npm run lint` | `eslint .` | **0 errores, 0 warnings** |
 | `npm test` | `vitest run` | **20 pruebas, 4 archivos** |
 | `npm run test:coverage` | `vitest run --coverage` | LCOV en `coverage/lcov.info` |
 | `npm run e2e` | `playwright test` | **7 pruebas** (navegador visible) |
 | `npm run build` | `tsc --noEmit && vite build` | PASS |
 
-### Nota sobre ESLint
+### TypeScript y ESLint
 
-`eslint.config.js` está creado, pero **no puede ejecutarse**: el proyecto usa
-**TypeScript 7.0** y `typescript-eslint@8.75` aborta con
-`typescript-eslint does not support TS 7.0` (issue upstream #10940).
-Por eso `npm run lint` usa **oxlint** (compatible con TS 7); `npm run lint:eslint`
-queda disponible para cuando typescript-eslint soporte TS 7. No se degradó TypeScript.
+El web usa **TypeScript 6.0.3**, la misma versión que `apps/api`, para mantener
+compatibilidad entre paquetes. Con esa versión, `typescript-eslint` funciona y
+`npm run lint` ejecuta **ESLint sin errores ni advertencias**.
 
 ## 3. Cobertura (v8, LCOV)
 
@@ -105,7 +103,7 @@ El objetivo del plan (≥60 % de negocio) se alcanza en `products` y `shared/lib
 | Vitest + Testing Library | Cumple |
 | Playwright E2E visible | Cumple |
 | LCOV | Cumple |
-| Lint | Cumple con oxlint (ESLint bloqueado por TS 7) |
+| Lint | Cumple (ESLint, 0 errores con TS 6.0.3) |
 | Catálogo vivo interno | Cumple (solo dev) |
 | Cobertura de negocio ≥60 % | Parcial (products y lib sí; users no) |
 | Rama `feature/elizabeth-inventory-users` + PR | Pendiente (se trabaja en `la-rama-de-elizabeth`) |

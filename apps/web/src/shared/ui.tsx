@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { branding } from '../config/branding';
 import { api } from './api/client';
+import { maskDecimal, maskDigits } from './inputMasks';
 import type { Health } from './types';
 
 /* =====================================================================
@@ -202,6 +203,7 @@ export function TextField({
   hint,
   maxLength,
   autoFocus = false,
+  mask,
 }: {
   id: string;
   label: string;
@@ -215,6 +217,7 @@ export function TextField({
   hint?: string;
   maxLength?: number;
   autoFocus?: boolean;
+  mask?: (value: string) => string;
 }): ReactElement {
   return (
     <FormField id={id} label={label} hint={hint} error={error} required={required}>
@@ -222,7 +225,7 @@ export function TextField({
         id={id}
         type={type}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(mask ? mask(event.target.value) : event.target.value)}
         placeholder={placeholder}
         autoComplete={autoComplete}
         required={required}
@@ -244,7 +247,10 @@ export function PasswordField({
   autoComplete = 'current-password',
   required = false,
   error,
+  hint,
+  maxLength,
   autoFocus = false,
+  mask,
 }: {
   id: string;
   label: string;
@@ -253,22 +259,26 @@ export function PasswordField({
   autoComplete?: string;
   required?: boolean;
   error?: string | null;
+  hint?: string;
+  maxLength?: number;
   autoFocus?: boolean;
+  mask?: (value: string) => string;
 }): ReactElement {
   const [visible, setVisible] = useState(false);
   return (
-    <FormField id={id} label={label} error={error} required={required}>
+    <FormField id={id} label={label} error={error} hint={hint} required={required}>
       <div className="input-wrap">
         <input
           id={id}
           type={visible ? 'text' : 'password'}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => onChange(mask ? mask(event.target.value) : event.target.value)}
           autoComplete={autoComplete}
           required={required}
+          maxLength={maxLength}
           autoFocus={autoFocus}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         />
         <button
           type="button"
@@ -289,9 +299,8 @@ export function NumberField({
   label,
   value,
   onChange,
-  min = 0,
-  max,
   step = 1,
+  maxDigits = 10,
   required = false,
   error,
   hint,
@@ -300,24 +309,27 @@ export function NumberField({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  min?: number;
-  max?: number;
   step?: number;
+  maxDigits?: number;
   required?: boolean;
   error?: string | null;
   hint?: string;
 }): ReactElement {
+  const allowDecimal = step < 1;
   return (
     <FormField id={id} label={label} hint={hint} error={error} required={required}>
       <input
         id={id}
-        type="number"
-        inputMode="decimal"
+        type="text"
+        inputMode={allowDecimal ? 'decimal' : 'numeric'}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        min={min}
-        max={max}
-        step={step}
+        onChange={(event) =>
+          onChange(
+            allowDecimal
+              ? maskDecimal(event.target.value)
+              : maskDigits(event.target.value, maxDigits),
+          )
+        }
         required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
@@ -552,6 +564,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Confirmar',
+  confirmVariant = 'danger',
   loading = false,
   onConfirm,
   onClose,
@@ -559,6 +572,7 @@ export function ConfirmDialog({
   title: string;
   message: ReactNode;
   confirmLabel?: string;
+  confirmVariant?: ButtonVariant;
   loading?: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -570,11 +584,11 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button variant="danger" loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
+          <Button variant={confirmVariant} loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
         </>
       }
     >
-      <p>{message}</p>
+      <div className="confirm-body">{message}</div>
     </Dialog>
   );
 }

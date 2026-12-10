@@ -1,12 +1,22 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { ApiError, api } from '../../shared/api/client';
 import {
+  Alert,
+  ConfirmDialog,
   Dialog,
   EmptyState,
   Spinner,
   useToast,
 } from '../../shared/ui';
 import { formatDateTime, formatMoney, formatNumber } from '../../shared/lib';
+import { normalizeWhitespace } from '../../shared/validation';
+import { maskNote } from '../../shared/inputMasks';
+import {
+  MAX_DISTINCT_PRODUCTS,
+  MAX_NOTE_LENGTH,
+  MAX_QUANTITY,
+  validateSale,
+} from './validation';
 import type { AuthUser, Indicators, Product, Sale, SaleListItem } from '../../shared/types';
 
 type CartLine = { product: Product; quantity: number };
@@ -23,7 +33,9 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [saleError, setSaleError] = useState<string | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   // --- Historial ---
   const [sales, setSales] = useState<SaleListItem[]>([]);
@@ -96,12 +108,19 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
       notify('error', 'Ese producto no tiene stock disponible.');
       return;
     }
+    if (
+      cart.length >= MAX_DISTINCT_PRODUCTS &&
+      !cart.some((line) => line.product.id === product.id)
+    ) {
+      notify('error', `Máximo ${MAX_DISTINCT_PRODUCTS} productos distintos por venta.`);
+      return;
+    }
     setCart((lines) => {
       const existing = lines.find((line) => line.product.id === product.id);
       if (existing) {
         return lines.map((line) =>
           line.product.id === product.id
-            ? { ...line, quantity: Math.min(999, line.quantity + 1) }
+            ? { ...line, quantity: Math.min(line.product.stock, MAX_QUANTITY, line.quantity + 1) }
             : line,
         );
       }
@@ -113,35 +132,52 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
     setCart((lines) =>
       lines
         .map((line) =>
-          line.product.id === productId ? { ...line, quantity } : line,
+          line.product.id === productId
+            ? { ...line, quantity: quantity <= 0 ? 0 : Math.min(quantity, MAX_QUANTITY) }
+            : line,
         )
         .filter((line) => line.quantity > 0),
     );
   }
 
   const total = cart.reduce((sum, line) => sum + Number(line.product.price) * line.quantity, 0);
+  const validationError = validateSale(
+    cart.map((line) => ({
+      productId: line.product.id,
+      productName: line.product.name,
+      availableStock: line.product.stock,
+      quantity: line.quantity,
+    })),
+    note,
+  );
+  const visibleSaleError = (submitAttempted && validationError) || saleError;
 
-  async function submitSale(): Promise<void> {
-    if (cart.length === 0) {
-      setSaleError('Agrega al menos un producto.');
-      return;
-    }
+  function requestSale(): void {
+    setSubmitAttempted(true);
     setSaleError(null);
+    if (validationError) return;
+    setConfirming(true);
+  }
+
+  async function confirmSale(): Promise<void> {
     setSaving(true);
     try {
       await api.sales.create({
         items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
-        note: note.trim() || undefined,
+        note: normalizeWhitespace(note) || undefined,
       });
       notify('success', 'Venta registrada.');
+      setConfirming(false);
       setCart([]);
       setNote('');
       setSearch('');
+      setSubmitAttempted(false);
       if (isAdmin) {
         setSalesPage(1);
       }
     } catch (err) {
       setSaleError(err instanceof ApiError ? err.message : 'No se pudo registrar la venta');
+      setConfirming(false);
     } finally {
       setSaving(false);
     }
@@ -254,7 +290,14 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                   <li className="list-row" key={line.product.id}>
                     <div>
                       <p className="list-title">{line.product.name}</p>
-                      <p className="muted small">{formatMoney(line.product.price)} c/u</p>
+                      <p className="muted small">
+                        {formatMoney(line.product.price)} c/u · máx. {line.product.stock}
+                      </p>
+                      {line.quantity > line.product.stock && (
+                        <p className="field-error">
+                          Stock insuficiente: disponible {line.product.stock}.
+                        </p>
+                      )}
                     </div>
                     <div className="row-inline">
                       <div className="stepper">
@@ -268,16 +311,17 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                         <input
                           type="number"
                           min={1}
-                          max={999}
+                          max={MAX_QUANTITY}
                           value={line.quantity}
                           onChange={(event) =>
-                            setQuantity(line.product.id, Math.max(1, Math.min(999, Number(event.target.value) || 1)))
+                            setQuantity(line.product.id, Number(event.target.value) || 1)
                           }
                           aria-label={`Cantidad de ${line.product.name}`}
                         />
                         <button
                           type="button"
                           onClick={() => setQuantity(line.product.id, line.quantity + 1)}
+                          disabled={line.quantity >= Math.min(MAX_QUANTITY, line.product.stock)}
                           aria-label={`Agregar una unidad de ${line.product.name}`}
                         >
                           +
@@ -294,13 +338,14 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
               <span>Nota (opcional)</span>
               <input
                 value={note}
-                onChange={(event) => setNote(event.target.value)}
-                maxLength={200}
+                onChange={(event) => setNote(maskNote(event.target.value, MAX_NOTE_LENGTH))}
+                maxLength={MAX_NOTE_LENGTH}
                 placeholder="Ej. cliente frecuente, observación…"
               />
+              <span className="muted small">{note.length}/{MAX_NOTE_LENGTH}</span>
             </label>
 
-            {saleError && <p className="form-error" role="alert">{saleError}</p>}
+            {!confirming && visibleSaleError && <Alert tone="error">{visibleSaleError}</Alert>}
 
             <div className="sale-total">
               <span>Total</span>
@@ -310,8 +355,8 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
             <button
               type="button"
               className="btn btn-gold btn-block"
-              onClick={() => void submitSale()}
-              disabled={saving || cart.length === 0}
+              onClick={requestSale}
+              disabled={saving}
             >
               {saving ? <><Spinner /> Registrando…</> : 'Registrar venta'}
             </button>
@@ -425,6 +470,35 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
         </>
       )}
 
+      {confirming && (
+        <ConfirmDialog
+          title="Confirmar venta"
+          confirmLabel="Registrar venta"
+          confirmVariant="primary"
+          loading={saving}
+          onConfirm={() => void confirmSale()}
+          onClose={() => setConfirming(false)}
+          message={
+            <>
+              <p>¿Seguro que deseas registrar esta venta?</p>
+              <ul className="list">
+                {cart.map((line) => (
+                  <li className="list-row" key={line.product.id}>
+                    <span>{line.quantity} × {line.product.name}</span>
+                    <strong>{formatMoney(Number(line.product.price) * line.quantity)}</strong>
+                  </li>
+                ))}
+              </ul>
+              <div className="sale-total">
+                <span>Total</span>
+                <strong>{formatMoney(total)}</strong>
+              </div>
+              {note.trim() && <p className="muted small">Nota: {note.trim()}</p>}
+            </>
+          }
+        />
+      )}
+
       {detailLoading && <p className="muted"><Spinner /> Abriendo venta…</p>}
 
       {detail && (
@@ -441,7 +515,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
             {formatDateTime(detail.createdAt)} · {detail.userName ?? '—'}
           </p>
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table-compact">
               <thead>
                 <tr>
                   <th>Producto</th>

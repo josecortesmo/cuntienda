@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { ApiError, api } from '../../shared/api/client';
 import { branding } from '../../config/branding';
+import { normalizeEmail } from '../../shared/validation';
+import { maskEmail, maskPassword } from '../../shared/inputMasks';
 import { Alert, BrandMark, Button, PasswordField, TextField } from '../../shared/ui';
 import type { LoginResponse } from '../../shared/types';
 
@@ -19,7 +21,7 @@ export function LoginPage({ onLogin }: { onLogin: (result: LoginResponse) => voi
     setError(null);
     setLoading(true);
     try {
-      const result = await api.auth.login(email.trim(), password);
+      const result = await api.auth.login(normalizeEmail(email), password);
       onLogin(result);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo iniciar sesión');
@@ -56,6 +58,8 @@ export function LoginPage({ onLogin }: { onLogin: (result: LoginResponse) => voi
             onChange={setEmail}
             autoComplete="username"
             placeholder="admin@cuntienda.local"
+            maxLength={254}
+            mask={(value) => maskEmail(value, 254)}
             required
             autoFocus
           />
@@ -65,6 +69,8 @@ export function LoginPage({ onLogin }: { onLogin: (result: LoginResponse) => voi
             label="Contraseña"
             value={password}
             onChange={setPassword}
+            maxLength={72}
+            mask={(value) => maskPassword(value, 72)}
             required
           />
 
