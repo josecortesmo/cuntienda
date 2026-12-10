@@ -90,3 +90,6 @@ Desktop.ini
 # Local tooling
 .governance/
 *.local
+
+# Artefactos del navegador automatizado (Playwright MCP)
+.playwright-mcp/

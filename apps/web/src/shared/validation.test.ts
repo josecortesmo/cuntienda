@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import {
+  LIMITS,
+  normalizeEmail,
+  normalizeWhitespace,
+  validateAmountField,
+  validateEmailAddress,
+  validateIntegerField,
+  validateNewPassword,
+  validateNote,
+  validatePersonName,
+  validateProductName,
+  validateSku,
+} from './validation';
+
+describe('normalización', () => {
+  it('recorta y colapsa espacios', () => {
+    expect(normalizeWhitespace('  Ana   María \n Pérez ')).toBe('Ana María Pérez');
+  });
+
+  it('normaliza correo a minúsculas sin espacios', () => {
+    expect(normalizeEmail('  Admin@Cuntienda.Local ')).toBe('admin@cuntienda.local');
+  });
+});
+
+describe('SKU', () => {
+  it('exige valor y longitud mínima', () => {
+    expect(validateSku('').error).toBe('El SKU es obligatorio.');
+    expect(validateSku('AB').error).toBe('Debe tener al menos 3 caracteres.');
+  });
+
+  it('solo acepta letras, números y guiones', () => {
+    expect(validateSku('CAFÉ 500').error).toBe('El SKU solo admite letras, números y guiones.');
+  });
+
+  it('normaliza a mayúsculas', () => {
+    expect(validateSku(' caf-500 ')).toEqual({ value: 'CAF-500', error: null });
+  });
+});
+
+describe('nombres', () => {
+  it('rechaza vacío y corto', () => {
+    expect(validateProductName('   ').error).toBe('El nombre es obligatorio.');
+    expect(validateProductName('ab').error).toBe('Debe tener al menos 3 caracteres.');
+  });
+
+  it('acepta acentos y colapsa espacios', () => {
+    expect(validateProductName('  Café   molido 500 g ')).toEqual({
+      value: 'Café molido 500 g',
+      error: null,
+    });
+  });
+
+  it('rechaza caracteres no permitidos en personas', () => {
+    expect(validatePersonName('Ana <script>').error).toBe(
+      'El nombre solo admite letras, espacios, apóstrofo y guion.',
+    );
+    expect(validatePersonName('Ana 123').error).toBe(
+      'El nombre solo admite letras, espacios, apóstrofo y guion.',
+    );
+    expect(validatePersonName("O'Connor-Smith").error).toBeNull();
+  });
+
+  it('rechaza nombres de más de 120 caracteres', () => {
+    expect(validatePersonName('a'.repeat(LIMITS.personNameMax + 1)).error).toBe(
+      'No puede superar 120 caracteres.',
+    );
+  });
+});
+
+describe('correo', () => {
+  it('valida formato', () => {
+    expect(validateEmailAddress('').error).toBe('El correo es obligatorio.');
+    expect(validateEmailAddress('admin@local').error).toBe('Ingresa un correo válido.');
+    expect(validateEmailAddress('ADMIN@CUNTIENDA.LOCAL')).toEqual({
+      value: 'admin@cuntienda.local',
+      error: null,
+    });
+  });
+});
+
+describe('contraseña', () => {
+  it('aplica longitud, espacios y composición', () => {
+    expect(validateNewPassword('')).toBe('La contraseña es obligatoria.');
+    expect(validateNewPassword('Ab1')).toContain('al menos 8');
+    expect(validateNewPassword('Admin 1234')).toContain('espacios');
+    expect(validateNewPassword('adminadmin')).toContain('letra y un número');
+    expect(validateNewPassword('12345678')).toContain('letra y un número');
+    expect(validateNewPassword('Admin1234')).toBeNull();
+  });
+});
+
+describe('montos y enteros', () => {
+  it('valida decimales y límite', () => {
+    expect(validateAmountField('').error).toBe('El monto es obligatorio.');
+    expect(validateAmountField('10.555').error).toContain('máximo 2 decimales');
+    expect(validateAmountField('-1').error).toContain('máximo 2 decimales');
+    expect(validateAmountField('10000000000').error).toContain('límite');
+    expect(validateAmountField('10.55')).toEqual({ value: 10.55, error: null });
+  });
+
+  it('valida enteros y límite', () => {
+    expect(validateIntegerField('', 'El stock').error).toBe('El stock es obligatorio.');
+    expect(validateIntegerField('2.5', 'El stock').error).toContain('entero');
+    expect(validateIntegerField('99999999999', 'El stock').error).toContain('superar');
+    expect(validateIntegerField('25', 'El stock')).toEqual({ value: 25, error: null });
+  });
+});
+
+describe('nota', () => {
+  it('limita a 150 caracteres', () => {
+    expect(validateNote('a'.repeat(LIMITS.noteMax))).toBeNull();
+    expect(validateNote('a'.repeat(LIMITS.noteMax + 1))).toContain('150');
+  });
+});
