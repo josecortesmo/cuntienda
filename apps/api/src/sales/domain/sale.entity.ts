@@ -1,6 +1,7 @@
 import { Money } from '../../common/domain/money';
+import { PaymentMethodValue } from './payment-method';
 
-export type PaymentMethodValue = 'CASH' | 'TRANSFER' | 'CARD';
+export type { PaymentMethodValue };
 
 export class InsufficientStockError extends Error {
   constructor(productName: string) {

@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { Role } from '@prisma/client';
+
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 const contextMock = (request: Record<string, unknown>): ExecutionContext =>
@@ -34,12 +34,12 @@ describe('JwtAuthGuard', () => {
   });
 
   it('acepta un token valido y carga el usuario', async () => {
-    const jwt = { verifyAsync: jest.fn(async () => ({ id: 'u1', role: Role.ADMIN })) } as unknown as JwtService;
+    const jwt = { verifyAsync: jest.fn(async () => ({ id: 'u1', role: 'ADMIN' })) } as unknown as JwtService;
     const guard = new JwtAuthGuard(jwt, reflector(false));
     const request: Record<string, unknown> = { headers: { authorization: 'Bearer token' } };
 
     await expect(guard.canActivate(contextMock(request))).resolves.toBe(true);
-    expect(request.user).toEqual({ id: 'u1', role: Role.ADMIN });
+    expect(request.user).toEqual({ id: 'u1', role: 'ADMIN' });
   });
 
   it('rechaza un token invalido', async () => {

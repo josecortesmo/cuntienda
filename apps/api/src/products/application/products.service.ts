@@ -1,14 +1,13 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { AUDIT_PORT, AuditPort } from '../../audit/domain/audit.port';
+import { AuditPort } from '../../audit/domain/audit.port';
+import { ConflictError, NotFoundError } from '../../common/domain/errors';
 import { CreateProductDto, QueryProductsDto, UpdateProductDto } from '../products.dto';
 import { ProductEntity } from '../domain/product.entity';
-import { PRODUCT_REPOSITORY, ProductRepository } from '../domain/product.repository';
+import { ProductRepository } from '../domain/product.repository';
 
-@Injectable()
 export class ProductsService {
   constructor(
-    @Inject(PRODUCT_REPOSITORY) private readonly products: ProductRepository,
-    @Inject(AUDIT_PORT) private readonly audit: AuditPort,
+    private readonly products: ProductRepository,
+    private readonly audit: AuditPort,
   ) {}
 
   async list(query: QueryProductsDto) {
@@ -33,7 +32,7 @@ export class ProductsService {
 
   async create(dto: CreateProductDto, actorId: string) {
     const exists = await this.products.findBySku(dto.sku);
-    if (exists) throw new ConflictException('El SKU ya existe');
+    if (exists) throw new ConflictError('El SKU ya existe');
 
     const product = await this.products.create({
       sku: dto.sku,
@@ -51,17 +50,17 @@ export class ProductsService {
 
   async findOne(id: string) {
     const product = await this.products.findById(id);
-    if (!product) throw new NotFoundException('Producto no encontrado');
+    if (!product) throw new NotFoundError('Producto no encontrado');
     return this.present(product);
   }
 
   async update(id: string, dto: UpdateProductDto, actorId: string) {
     const current = await this.products.findById(id);
-    if (!current) throw new NotFoundException('Producto no encontrado');
+    if (!current) throw new NotFoundError('Producto no encontrado');
 
     if (dto.sku && dto.sku !== current.sku) {
       const duplicate = await this.products.findBySku(dto.sku);
-      if (duplicate) throw new ConflictException('El SKU ya existe');
+      if (duplicate) throw new ConflictError('El SKU ya existe');
     }
 
     const product = await this.products.update(id, {
@@ -81,7 +80,7 @@ export class ProductsService {
 
   async deactivate(id: string, actorId: string) {
     const product = await this.products.findById(id);
-    if (!product) throw new NotFoundException('Producto no encontrado');
+    if (!product) throw new NotFoundError('Producto no encontrado');
 
     await this.products.update(id, { isActive: false, updatedById: actorId });
     await this.audit.log(actorId, 'DEACTIVATE', 'PRODUCT', id);

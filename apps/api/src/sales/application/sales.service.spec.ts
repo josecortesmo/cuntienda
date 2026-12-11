@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictError, NotFoundError } from '../../common/domain/errors';
 import { Money } from '../../common/domain/money';
 import { InsufficientStockError } from '../domain/sale.entity';
 import { SalesService } from './sales.service';
@@ -76,14 +76,14 @@ describe('SalesService', () => {
         },
         actor.id,
       ),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('rechaza productos inexistentes o inactivos', async () => {
     products.findForSale.mockResolvedValueOnce([]);
     await expect(
       service.create({ items: [{ productId: saleProduct().id, quantity: 1 }] }, actor.id),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('convierte el stock insuficiente en 409', async () => {
@@ -92,7 +92,7 @@ describe('SalesService', () => {
 
     await expect(
       service.create({ items: [{ productId: saleProduct().id, quantity: 99 }] }, actor.id),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('lista ventas con totales', async () => {
@@ -119,7 +119,7 @@ describe('SalesService', () => {
 
   it('responde 404 si la venta no existe', async () => {
     sales.findById.mockResolvedValueOnce(null);
-    await expect(service.findOne('no-existe')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('no-existe')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('calcula los indicadores del periodo', async () => {

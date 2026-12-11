@@ -1,11 +1,9 @@
 import { Type } from 'class-transformer';
-import { PaymentMethod } from '@prisma/client';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
-  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -16,6 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { PaymentMethodValue, PAYMENT_METHODS } from './domain/payment-method';
 
 export class SaleItemDto {
   @IsUUID()
@@ -41,8 +40,8 @@ export class CreateSaleDto {
   note?: string;
 
   @IsOptional()
-  @IsEnum(PaymentMethod)
-  paymentMethod?: PaymentMethod;
+  @IsIn(PAYMENT_METHODS)
+  paymentMethod?: PaymentMethodValue;
 }
 
 export class QuerySalesDto {

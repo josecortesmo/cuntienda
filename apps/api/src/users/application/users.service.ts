@@ -1,15 +1,13 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { AUDIT_PORT, AuditPort } from '../../audit/domain/audit.port';
+import { AuditPort } from '../../audit/domain/audit.port';
+import { ConflictError, NotFoundError } from '../../common/domain/errors';
 import { CreateUserDto, QueryUsersDto, ResetPasswordDto, UpdateUserDto } from '../users.dto';
-import { UserRole } from '../domain/user.entity';
-import { USER_REPOSITORY, UserRepository } from '../domain/user.repository';
+import { UserRepository } from '../domain/user.repository';
 
-@Injectable()
 export class UsersService {
   constructor(
-    @Inject(USER_REPOSITORY) private readonly users: UserRepository,
-    @Inject(AUDIT_PORT) private readonly audit: AuditPort,
+    private readonly users: UserRepository,
+    private readonly audit: AuditPort,
   ) {}
 
   async list(query: QueryUsersDto) {
@@ -20,7 +18,7 @@ export class UsersService {
       page,
       limit,
       search: query.search,
-      role: query.role as unknown as UserRole | undefined,
+      role: query.role,
       isActive: query.isActive,
     });
 
@@ -32,13 +30,13 @@ export class UsersService {
 
   async create(dto: CreateUserDto, actorId: string) {
     const exists = await this.users.findByEmail(dto.email);
-    if (exists) throw new ConflictException('El email ya esta registrado');
+    if (exists) throw new ConflictError('El email ya está registrado');
 
     const user = await this.users.create({
       email: dto.email,
       passwordHash: await argon2.hash(dto.password),
       fullName: dto.fullName,
-      role: dto.role as unknown as UserRole | undefined,
+      role: dto.role,
       createdById: actorId,
     });
 
@@ -48,7 +46,7 @@ export class UsersService {
 
   async findOne(id: string) {
     const user = await this.users.findById(id);
-    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (!user) throw new NotFoundError('Usuario no encontrado');
     return user;
   }
 
@@ -61,7 +59,7 @@ export class UsersService {
 
     const user = await this.users.update(id, {
       fullName: dto.fullName,
-      role: dto.role as unknown as UserRole | undefined,
+      role: dto.role,
       isActive: dto.isActive,
       updatedById: actorId,
     });
@@ -82,7 +80,7 @@ export class UsersService {
   }
 
   async deactivate(id: string, actorId: string) {
-    if (id === actorId) throw new ConflictException('No puede desactivar su propio usuario');
+    if (id === actorId) throw new ConflictError('No puede desactivar su propio usuario');
     await this.findOne(id);
     await this.ensureNotLastAdmin(id);
 
@@ -95,8 +93,7 @@ export class UsersService {
 
     const activeAdmins = await this.users.countActiveAdminsExcluding(id);
     if (activeAdmins === 0) {
-      throw new ConflictException('Debe existir al menos un administrador activo');
+      throw new ConflictError('Debe existir al menos un administrador activo');
     }
   }
-
 }

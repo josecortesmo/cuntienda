@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
-import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/domain/errors';
 import * as argon2 from 'argon2';
 import { AuthService } from './auth.service';
 import {
@@ -42,21 +42,21 @@ describe('AuthService', () => {
   it('rechaza un email desconocido', async () => {
     users.findByEmail.mockResolvedValueOnce(null);
     await expect(service.login({ email: 'nadie@cuntienda.local', password: 'password123' })).rejects.toBeInstanceOf(
-      UnauthorizedException,
+      UnauthorizedError,
     );
   });
 
   it('rechaza un usuario inactivo', async () => {
     users.findByEmail.mockResolvedValueOnce(userSecret({ isActive: false }));
     await expect(service.login({ email: 'admin@cuntienda.local', password: 'password123' })).rejects.toBeInstanceOf(
-      ForbiddenException,
+      ForbiddenError,
     );
   });
 
   it('rechaza una contrasena incorrecta', async () => {
     users.findByEmail.mockResolvedValueOnce(userSecret({ passwordHash: await argon2.hash('password123') }));
     await expect(service.login({ email: 'admin@cuntienda.local', password: 'otraclave123' })).rejects.toBeInstanceOf(
-      UnauthorizedException,
+      UnauthorizedError,
     );
   });
 
@@ -68,7 +68,7 @@ describe('AuthService', () => {
 
   it('responde 404 si el usuario no existe', async () => {
     users.findById.mockResolvedValueOnce(null);
-    await expect(service.me('no-existe')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.me('no-existe')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('cambia la contrasena con la actual correcta', async () => {
@@ -92,13 +92,13 @@ describe('AuthService', () => {
         currentPassword: 'incorrecta123',
         newPassword: 'nuevaClave123',
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('rechaza el cambio si el usuario no existe', async () => {
     users.findSecretById.mockResolvedValueOnce(null);
     await expect(
       service.changePassword('no-existe', { currentPassword: 'password123', newPassword: 'nuevaClave123' }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 });

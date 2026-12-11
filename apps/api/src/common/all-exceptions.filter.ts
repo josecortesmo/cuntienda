@@ -6,6 +6,14 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { DomainError, DomainErrorCode } from './domain/errors';
+
+const STATUS_BY_CODE: Record<DomainErrorCode, HttpStatus> = {
+  CONFLICT: HttpStatus.CONFLICT,
+  NOT_FOUND: HttpStatus.NOT_FOUND,
+  FORBIDDEN: HttpStatus.FORBIDDEN,
+  UNAUTHORIZED: HttpStatus.UNAUTHORIZED,
+};
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -15,12 +23,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+      exception instanceof DomainError
+        ? STATUS_BY_CODE[exception.code]
+        : exception instanceof HttpException
+          ? exception.getStatus()
+          : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const payload =
-      exception instanceof HttpException ? exception.getResponse() : 'Error interno';
+      exception instanceof DomainError
+        ? exception.message
+        : exception instanceof HttpException
+          ? exception.getResponse()
+          : 'Error interno';
 
     const message =
       typeof payload === 'string'

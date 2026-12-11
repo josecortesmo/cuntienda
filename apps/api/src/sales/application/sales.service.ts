@@ -1,21 +1,17 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { AUDIT_PORT, AuditPort } from '../../audit/domain/audit.port';
+import { AuditPort } from '../../audit/domain/audit.port';
+import { ConflictError, NotFoundError } from '../../common/domain/errors';
 import { Money } from '../../common/domain/money';
-import { PRODUCT_REPOSITORY, ProductRepository } from '../../products/domain/product.repository';
+import { ProductRepository } from '../../products/domain/product.repository';
 import { CreateSaleDto, IndicatorsQueryDto, QuerySalesDto } from '../sales.dto';
-import {
-  InsufficientStockError,
-  PaymentMethodValue,
-  SaleEntity,
-} from '../domain/sale.entity';
-import { SALE_REPOSITORY, SaleRepository } from '../domain/sale.repository';
+import { InsufficientStockError, SaleEntity } from '../domain/sale.entity';
+import { PaymentMethodValue } from '../domain/payment-method';
+import { SaleRepository } from '../domain/sale.repository';
 
-@Injectable()
 export class SalesService {
   constructor(
-    @Inject(SALE_REPOSITORY) private readonly sales: SaleRepository,
-    @Inject(PRODUCT_REPOSITORY) private readonly products: ProductRepository,
-    @Inject(AUDIT_PORT) private readonly audit: AuditPort,
+    private readonly sales: SaleRepository,
+    private readonly products: ProductRepository,
+    private readonly audit: AuditPort,
   ) {}
 
   async create(dto: CreateSaleDto, userId: string) {
@@ -24,12 +20,12 @@ export class SalesService {
       consolidated.set(item.productId, (consolidated.get(item.productId) ?? 0) + item.quantity);
     }
     if (consolidated.size !== dto.items.length) {
-      throw new ConflictException('Un producto no puede repetirse en la misma venta');
+      throw new ConflictError('Un producto no puede repetirse en la misma venta');
     }
 
     const catalog = await this.products.findForSale([...consolidated.keys()]);
     if (catalog.length !== consolidated.size) {
-      throw new NotFoundException('Producto inexistente o inactivo');
+      throw new NotFoundError('Producto inexistente o inactivo');
     }
 
     let total = Money.zero();
@@ -49,7 +45,7 @@ export class SalesService {
       };
     });
 
-    const paymentMethod = (dto.paymentMethod ?? 'CASH') as unknown as PaymentMethodValue;
+    const paymentMethod: PaymentMethodValue = dto.paymentMethod ?? 'CASH';
 
     let sale: SaleEntity;
     try {
@@ -62,7 +58,7 @@ export class SalesService {
       });
     } catch (error) {
       if (error instanceof InsufficientStockError) {
-        throw new ConflictException(error.message);
+        throw new ConflictError(error.message);
       }
       throw error;
     }
@@ -105,7 +101,7 @@ export class SalesService {
 
   async findOne(id: string) {
     const sale = await this.sales.findById(id);
-    if (!sale) throw new NotFoundException('Venta no encontrada');
+    if (!sale) throw new NotFoundError('Venta no encontrada');
     return this.present(sale);
   }
 
@@ -168,5 +164,3 @@ export class SalesService {
     return date;
   }
 }
-
-

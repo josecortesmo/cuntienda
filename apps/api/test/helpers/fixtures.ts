@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 import type { AuthUser } from '../../src/common/auth.decorators';
 import { Money } from '../../src/common/domain/money';
@@ -108,7 +108,7 @@ export const createAudit = () => ({ log: fn(undefined) });
 export const actor: AuthUser = {
   id: '11111111-1111-4111-8111-111111111111',
   email: 'admin@cuntienda.local',
-  role: Role.ADMIN,
+  role: 'ADMIN',
   fullName: 'Administrador',
 };
 
@@ -192,4 +192,4 @@ export const saleSummary = (overrides: Partial<SaleSummary> = {}): SaleSummary =
   ...overrides,
 });
 
-export { Prisma, Role };
+export { Prisma };

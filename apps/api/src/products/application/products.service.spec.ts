@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictError, NotFoundError } from '../../common/domain/errors';
 import { ProductsService } from './products.service';
 import {
   actor,
@@ -73,7 +73,7 @@ describe('ProductsService', () => {
         { sku: 'CAF-001', name: 'Cafe 500 g', cost: 1000, price: 1500, stock: 5, minStock: 2 },
         actor.id,
       ),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('busca un producto existente', async () => {
@@ -84,7 +84,7 @@ describe('ProductsService', () => {
 
   it('responde 404 si el producto no existe', async () => {
     products.findById.mockResolvedValueOnce(null);
-    await expect(service.findOne('no-existe')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('no-existe')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('actualiza un producto', async () => {
@@ -102,13 +102,13 @@ describe('ProductsService', () => {
     products.findBySku.mockResolvedValueOnce(productEntity({ id: 'otro', sku: 'CAF-003' }));
 
     await expect(service.update(productEntity().id, { sku: 'CAF-003' }, actor.id)).rejects.toBeInstanceOf(
-      ConflictException,
+      ConflictError,
     );
   });
 
   it('responde 404 al actualizar un producto inexistente', async () => {
     products.findById.mockResolvedValueOnce(null);
-    await expect(service.update('no-existe', { price: 10 }, actor.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.update('no-existe', { price: 10 }, actor.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('desactiva un producto', async () => {
@@ -122,6 +122,6 @@ describe('ProductsService', () => {
 
   it('responde 404 al desactivar un producto inexistente', async () => {
     products.findById.mockResolvedValueOnce(null);
-    await expect(service.deactivate('no-existe', actor.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.deactivate('no-existe', actor.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 });

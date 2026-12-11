@@ -1,5 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AuditAction as PrismaAuditAction, AuditAction, AuditEntity as PrismaAuditEntity, AuditEntity } from '@prisma/client';
+import {
+  AuditAction as PrismaAuditAction,
+  AuditAction,
+  AuditEntity as PrismaAuditEntity,
+  AuditEntity,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditPort } from '../domain/audit.port';
 
@@ -23,7 +29,7 @@ export class PrismaAuditAdapter implements AuditPort {
           action: action as PrismaAuditAction,
           entity: entity as PrismaAuditEntity,
           entityId: entityId ?? null,
-          details: (details ?? undefined) as never,
+          details: details === undefined ? Prisma.JsonNull : (details as Prisma.InputJsonValue),
         },
       });
     } catch (error) {

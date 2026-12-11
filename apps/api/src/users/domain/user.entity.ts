@@ -1,4 +1,7 @@
-export type UserRole = 'ADMIN' | 'CASHIER';
+import type { UserRole } from '../../common/domain/roles';
+
+export type { UserRole };
+export { USER_ROLES } from '../../common/domain/roles';
 
 export interface UserEntity {
   id: string;
@@ -44,4 +47,3 @@ export interface UserPage {
   data: UserEntity[];
   total: number;
 }
-

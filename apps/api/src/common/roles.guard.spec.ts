@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Role } from '@prisma/client';
+
 import { RolesGuard } from './roles.guard';
 import { actor } from '../../test/helpers/fixtures';
 
@@ -22,16 +22,16 @@ describe('RolesGuard', () => {
   });
 
   it('permite cuando el rol coincide', () => {
-    expect(guardFor([Role.ADMIN]).canActivate(contextMock({ user: actor }))).toBe(true);
+    expect(guardFor(['ADMIN']).canActivate(contextMock({ user: actor }))).toBe(true);
   });
 
   it('rechaza cuando falta el usuario', () => {
-    expect(() => guardFor([Role.ADMIN]).canActivate(contextMock({}))).toThrow(ForbiddenException);
+    expect(() => guardFor(['ADMIN']).canActivate(contextMock({}))).toThrow(ForbiddenException);
   });
 
   it('rechaza cuando el rol no coincide', () => {
     expect(() =>
-      guardFor([Role.ADMIN]).canActivate(contextMock({ user: { ...actor, role: Role.CASHIER } })),
+      guardFor(['ADMIN']).canActivate(contextMock({ user: { ...actor, role: 'CASHIER' } })),
     ).toThrow(ForbiddenException);
   });
 });

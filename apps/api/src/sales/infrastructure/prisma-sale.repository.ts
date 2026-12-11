@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { PaymentMethod, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   IndicatorQuery,
@@ -36,7 +36,7 @@ export class PrismaSaleRepository implements SaleRepository {
           userId: sale.userId,
           note: sale.note,
           total: new Prisma.Decimal(sale.total.format()),
-          paymentMethod: sale.paymentMethod as never,
+          paymentMethod: sale.paymentMethod as PaymentMethod,
           items: {
             create: sale.items.map((item) => ({
               productId: item.productId,

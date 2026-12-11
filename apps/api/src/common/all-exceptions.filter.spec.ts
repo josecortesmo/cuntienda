@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
 import { AllExceptionsFilter } from './all-exceptions.filter';
+import { ConflictError } from './domain/errors';
 
 const host = () => {
   const response = { status: jest.fn(() => response), json: jest.fn(() => response) };
@@ -37,5 +38,21 @@ describe('AllExceptionsFilter', () => {
 
     expect(response.status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Error interno' }));
+  });
+});
+
+describe('AllExceptionsFilter con errores de dominio', () => {
+  it('mapea ConflictError a 409', () => {
+    const response = { status: jest.fn(() => response), json: jest.fn(() => response) };
+    const host = {
+      switchToHttp: () => ({ getResponse: () => response, getRequest: () => ({ url: '/api/users' }) }),
+    } as unknown as ArgumentsHost;
+
+    new AllExceptionsFilter().catch(new ConflictError('El email ya esta registrado'), host);
+
+    expect(response.status).toHaveBeenCalledWith(409);
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 409, message: 'El email ya esta registrado' }),
+    );
   });
 });

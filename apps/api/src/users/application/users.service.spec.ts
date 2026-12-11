@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictError, NotFoundError } from '../../common/domain/errors';
 import { UsersService } from './users.service';
 import { actor, createAudit, createUserRepo, userEntity, type UserRepositoryFake } from '../../../test/helpers/fixtures';
 
@@ -52,7 +52,7 @@ describe('UsersService', () => {
     users.findByEmail.mockResolvedValueOnce(userEntity());
     await expect(
       service.create({ email: 'admin@cuntienda.local', password: 'password123', fullName: 'Duplicado' }, actor.id),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('busca un usuario existente', async () => {
@@ -63,7 +63,7 @@ describe('UsersService', () => {
 
   it('responde 404 si no existe', async () => {
     users.findById.mockResolvedValueOnce(null);
-    await expect(service.findOne('no-existe')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.findOne('no-existe')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('actualiza un usuario', async () => {
@@ -82,7 +82,7 @@ describe('UsersService', () => {
 
     await expect(
       service.update(actor.id, { isActive: false }, '99999999-9999-4999-8999-999999999999'),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('restablece la contrasena de otro usuario', async () => {
@@ -92,7 +92,7 @@ describe('UsersService', () => {
   });
 
   it('no permite desactivarse a si mismo', async () => {
-    await expect(service.deactivate(actor.id, actor.id)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.deactivate(actor.id, actor.id)).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('desactiva un usuario que no es administrador', async () => {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { UserRole } from '../../common/domain/roles';
 import {
   NewUser,
   UserChanges,
@@ -35,7 +36,7 @@ export class PrismaUserRepository implements UserRepository {
 
   async findById(id: string): Promise<UserEntity | null> {
     const user = await this.prisma.user.findUnique({ where: { id }, select: publicUser });
-    return user ? toUserEntity(user as never) : null;
+    return user ? toUserEntity(user) : null;
   }
 
   async findSecretById(id: string): Promise<UserWithSecret | null> {
@@ -45,12 +46,12 @@ export class PrismaUserRepository implements UserRepository {
 
   async isAdmin(id: string): Promise<boolean> {
     const user = await this.prisma.user.findUnique({ where: { id }, select: { role: true } });
-    return user?.role === 'ADMIN';
+    return user?.role === Role.ADMIN;
   }
 
   async countActiveAdminsExcluding(id: string): Promise<number> {
     return this.prisma.user.count({
-      where: { role: 'ADMIN', isActive: true, id: { not: id } },
+      where: { role: Role.ADMIN, isActive: true, id: { not: id } },
     });
   }
 
@@ -79,7 +80,7 @@ export class PrismaUserRepository implements UserRepository {
       }),
     ]);
 
-    return { data: rows.map((row) => toUserEntity(row as never)), total };
+    return { data: rows.map(toUserEntity), total };
   }
 
   async create(data: NewUser): Promise<UserEntity> {
@@ -88,13 +89,13 @@ export class PrismaUserRepository implements UserRepository {
         email: data.email,
         passwordHash: data.passwordHash,
         fullName: data.fullName,
-        role: data.role ? toPrismaRole(data.role) : 'CASHIER',
+        role: data.role ? toPrismaRole(data.role) : Role.CASHIER,
         createdById: data.createdById,
       },
       select: publicUser,
     });
 
-    return toUserEntity(user as never);
+    return toUserEntity(user);
   }
 
   async update(id: string, changes: UserChanges): Promise<UserEntity> {
@@ -102,7 +103,7 @@ export class PrismaUserRepository implements UserRepository {
       where: { id },
       data: {
         ...(changes.fullName === undefined ? {} : { fullName: changes.fullName }),
-        ...(changes.role === undefined ? {} : { role: toPrismaRole(changes.role) }),
+        ...(changes.role === undefined ? {} : { role: toPrismaRole(changes.role as UserRole) }),
         ...(changes.isActive === undefined ? {} : { isActive: changes.isActive }),
         ...(changes.passwordHash === undefined ? {} : { passwordHash: changes.passwordHash }),
         updatedById: changes.updatedById,
@@ -110,6 +111,6 @@ export class PrismaUserRepository implements UserRepository {
       select: publicUser,
     });
 
-    return toUserEntity(user as never);
+    return toUserEntity(user);
   }
 }

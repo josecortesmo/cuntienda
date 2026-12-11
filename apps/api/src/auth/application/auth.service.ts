@@ -1,16 +1,15 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { AUDIT_PORT, AuditPort } from '../../audit/domain/audit.port';
-import { USER_REPOSITORY, UserRepository } from '../../users/domain/user.repository';
+import { AuditPort } from '../../audit/domain/audit.port';
+import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/domain/errors';
+import { UserRepository } from '../../users/domain/user.repository';
 import { ChangePasswordDto, LoginDto } from '../auth.dto';
-import { TOKEN_ISSUER, TokenIssuer } from '../domain/token-issuer.port';
+import { TokenIssuer } from '../domain/token-issuer.port';
 
-@Injectable()
 export class AuthService {
   constructor(
-    @Inject(USER_REPOSITORY) private readonly users: UserRepository,
-    @Inject(TOKEN_ISSUER) private readonly tokens: TokenIssuer,
-    @Inject(AUDIT_PORT) private readonly audit: AuditPort,
+    private readonly users: UserRepository,
+    private readonly tokens: TokenIssuer,
+    private readonly audit: AuditPort,
   ) {}
 
   async login(dto: LoginDto): Promise<{
@@ -20,11 +19,11 @@ export class AuthService {
     user: { id: string; email: string; fullName: string; role: string };
   }> {
     const user = await this.users.findByEmail(dto.email);
-    if (!user) throw new UnauthorizedException('Credenciales invalidas');
-    if (!user.isActive) throw new ForbiddenException('Usuario inactivo');
+    if (!user) throw new UnauthorizedError('Credenciales inválidas');
+    if (!user.isActive) throw new ForbiddenError('Usuario inactivo');
 
     const valid = await argon2.verify(user.passwordHash, dto.password);
-    if (!valid) throw new UnauthorizedException('Credenciales invalidas');
+    if (!valid) throw new UnauthorizedError('Credenciales inválidas');
 
     const accessToken = await this.tokens.issue({
       id: user.id,
@@ -45,7 +44,7 @@ export class AuthService {
 
   async me(userId: string): Promise<Record<string, unknown>> {
     const user = await this.users.findById(userId);
-    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (!user) throw new NotFoundError('Usuario no encontrado');
 
     return {
       id: user.id,
@@ -62,10 +61,10 @@ export class AuthService {
 
   async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
     const user = await this.users.findSecretById(userId);
-    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (!user) throw new NotFoundError('Usuario no encontrado');
 
     const valid = await argon2.verify(user.passwordHash, dto.currentPassword);
-    if (!valid) throw new ForbiddenException('Contrasena actual incorrecta');
+    if (!valid) throw new ForbiddenError('Contraseña actual incorrecta');
 
     await this.users.update(userId, {
       passwordHash: await argon2.hash(dto.newPassword),

@@ -1,10 +1,13 @@
 import { Money } from '../../common/domain/money';
-import { PaymentMethodValue, SaleEntity, SaleSummary } from '../domain/sale.entity';
+import { PaymentMethodValue } from '../domain/payment-method';
+import { SaleEntity, SaleSummary } from '../domain/sale.entity';
+
+type DecimalLike = { toFixed(digits: number): string };
 
 type SaleRow = {
   id: string;
   userId: string;
-  total: { toFixed(digits: number): string };
+  total: DecimalLike;
   paymentMethod: string;
   note: string | null;
   createdAt: Date;
@@ -16,17 +19,20 @@ type SaleRow = {
     productSku: string;
     productName: string;
     quantity: number;
-    unitPrice: { toFixed(digits: number): string };
-    subtotal: { toFixed(digits: number): string };
+    unitPrice: DecimalLike;
+    subtotal: DecimalLike;
   }>;
 };
+
+export const toPaymentMethod = (value: string): PaymentMethodValue =>
+  value === 'TRANSFER' ? 'TRANSFER' : value === 'CARD' ? 'CARD' : 'CASH';
 
 export const toSaleEntity = (sale: SaleRow): SaleEntity => ({
   id: sale.id,
   userId: sale.userId,
   userName: sale.user?.fullName,
   total: Money.fromDecimal(sale.total.toFixed(2)),
-  paymentMethod: sale.paymentMethod as PaymentMethodValue,
+  paymentMethod: toPaymentMethod(sale.paymentMethod),
   note: sale.note,
   createdAt: sale.createdAt,
   updatedById: sale.updatedById,
@@ -44,7 +50,7 @@ export const toSaleEntity = (sale: SaleRow): SaleEntity => ({
 type SummaryRow = {
   id: string;
   userId: string;
-  total: { toFixed(digits: number): string };
+  total: DecimalLike;
   paymentMethod: string;
   createdAt: Date;
   user: { fullName: string };
@@ -56,7 +62,7 @@ export const toSaleSummary = (row: SummaryRow): SaleSummary => ({
   userId: row.userId,
   userName: row.user.fullName,
   total: Money.fromDecimal(row.total.toFixed(2)),
-  paymentMethod: row.paymentMethod as PaymentMethodValue,
+  paymentMethod: toPaymentMethod(row.paymentMethod),
   itemsCount: row._count.items,
   createdAt: row.createdAt,
 });

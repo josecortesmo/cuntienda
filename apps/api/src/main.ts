@@ -5,8 +5,11 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { loadEnvironment } from './config/environment';
 
 async function bootstrap(): Promise<void> {
+  const environment = loadEnvironment();
+
   const app = await NestFactory.create(AppModule, { bufferLogs: false });
 
   app.setGlobalPrefix('api');
@@ -22,11 +25,9 @@ async function bootstrap(): Promise<void> {
   );
   app.useGlobalFilters(new AllExceptionsFilter());
 
-  const allowedOrigins = (process.env.CORS_ORIGIN ?? '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
-  app.enableCors({ origin: allowedOrigins.length > 0 ? allowedOrigins : false });
+  app.enableCors({
+    origin: environment.corsOrigins.length > 0 ? environment.corsOrigins : false,
+  });
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Cuntienda API')
@@ -36,10 +37,10 @@ async function bootstrap(): Promise<void> {
     .setVersion('1.0')
     .addBearerAuth()
     .build();
+
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
 
-  const port = Number(process.env.PORT ?? 3000);
-  await app.listen(port, '0.0.0.0');
+  await app.listen(environment.port, '0.0.0.0');
 }
 
 void bootstrap();
