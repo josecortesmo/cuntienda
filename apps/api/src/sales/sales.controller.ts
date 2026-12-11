@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { CreateSaleDto, IndicatorsQueryDto, QuerySalesDto } from './sales.dto';
-import { SalesService } from './sales.service';
+import { SalesService } from './application/sales.service';
 
 @ApiBearerAuth()
 @ApiTags('Sales')

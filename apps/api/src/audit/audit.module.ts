@@ -1,9 +1,10 @@
 import { Global, Module } from '@nestjs/common';
-import { AuditService } from './audit.service';
+import { AUDIT_PORT } from './domain/audit.port';
+import { PrismaAuditAdapter } from './infrastructure/prisma-audit.adapter';
 
 @Global()
 @Module({
-  providers: [AuditService],
-  exports: [AuditService],
+  providers: [{ provide: AUDIT_PORT, useClass: PrismaAuditAdapter }],
+  exports: [AUDIT_PORT],
 })
 export class AuditModule {}

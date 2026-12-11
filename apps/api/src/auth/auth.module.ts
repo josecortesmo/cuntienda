@@ -1,8 +1,10 @@
-
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { UsersModule } from '../users/users.module';
+import { AuthService } from './application/auth.service';
 import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
+import { TOKEN_ISSUER } from './domain/token-issuer.port';
+import { JwtTokenIssuerAdapter } from './infrastructure/jwt-token-issuer.adapter';
 
 const MIN_SECRET_LENGTH = 32;
 
@@ -18,9 +20,7 @@ const MIN_SECRET_LENGTH = 32;
         }
 
         if (secret.length < MIN_SECRET_LENGTH) {
-          throw new Error(
-            `JWT_SECRET debe tener al menos ${MIN_SECRET_LENGTH} caracteres.`,
-          );
+          throw new Error(`JWT_SECRET debe tener al menos ${MIN_SECRET_LENGTH} caracteres.`);
         }
 
         return {
@@ -31,9 +31,10 @@ const MIN_SECRET_LENGTH = 32;
         };
       },
     }),
+    UsersModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, { provide: TOKEN_ISSUER, useClass: JwtTokenIssuerAdapter }],
   exports: [AuthService],
 })
 export class AuthModule {}

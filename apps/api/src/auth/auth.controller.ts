@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser, Public } from '../common/auth.decorators';
 import { ChangePasswordDto, LoginDto } from './auth.dto';
-import { AuthService } from './auth.service';
+import { AuthService } from './application/auth.service';
 
 
 @ApiTags('Auth')

@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { ServiceUnavailableException } from '@nestjs/common';
-import { HealthController } from '../src/health/health.module';
+import { HealthController } from './health.module';
 
 describe('HealthController', () => {
   it('devuelve ok cuando la base responde', async () => {

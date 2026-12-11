@@ -14,7 +14,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { CreateProductDto, QueryProductsDto, UpdateProductDto } from './products.dto';
-import { ProductsService } from './products.service';
+import { ProductsService } from './application/products.service';
 
 @ApiBearerAuth()
 @ApiTags('Products')
