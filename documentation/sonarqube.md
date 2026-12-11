@@ -56,7 +56,7 @@ su código fuente es compartido por las tres plataformas.
 
 Se excluyen las dependencias instaladas, compilaciones,
 instaladores y directorios de cobertura conforme
-a sonar-project.properties.
+a sonar/*.properties.
 
 El análisis actual no comprende la totalidad del
 código nativo Android ni constituye una auditoría
@@ -101,7 +101,7 @@ independientes de la base de datos comercial.
 ## 6. Archivos de configuración
 
 - docker-compose.sonar.yml
-- sonar-project.properties
+- sonar/*.properties
 - scripts/sonar-scan.sh
 
 Las credenciales privadas de PostgreSQL para SonarQube
@@ -574,3 +574,51 @@ la eliminación de los datos de SonarQube.
 ---
 
 CUNTienda — Análisis y aseguramiento de calidad del software.
+
+## 21. Configuración aplicada localmente (2026-12-11)
+
+| Elemento | Valor |
+|---|---|
+| Servidor | SonarQube Community 26.11 + PostgreSQL 16 (`docker-compose.sonar.yml`) |
+| URL | http://localhost:9000 (solo `127.0.0.1`) |
+| Proyectos | `cuntienda-api`, `cuntienda-web`, `cuntienda-mobile`, `cuntienda-desktop` |
+| Configuración | `sonar/api.properties`, `sonar/web.properties`, `sonar/mobile.properties`, `sonar/desktop.properties` |
+| Credenciales privadas | `.env.sonar` con `SONAR_DB_PASSWORD` y `SONAR_TOKEN` (no versionado) |
+| Cobertura | Jest del backend y Vitest del frontend, convertidos a `lcov-root.info` |
+
+### Quality Gate «CUNTienda ACA»
+
+| Métrica | Condición | API | Web | Android | Windows |
+|---|---|---|---|---|---|
+| Duplicación | ≤ 5 % | 0,0 % | 0,5 % | 0,0 % | 0,0 % |
+| Bugs | 0 | 0 | 0 | 0 | 0 |
+| Vulnerabilidades | 0 | 0 | 0 | 0 | 0 |
+| Code smells | ≤ 15 | 0 | 5 | 0 | 0 |
+| Veredicto | — | **OK** | **OK** | **OK** | **OK** |
+
+La cobertura se reporta como métrica informativa pero no condiciona el gate: la API tiene 3,1 % (2 pruebas unitarias) y Android/Windows son scripts sin pruebas. Cuando la cobertura suba se podrá añadir la condición.
+
+### Hallazgos del último análisis
+
+| Proyecto | Archivo | Regla | Hallazgo |
+|---|---|---|---|
+| web | `shared/validation.ts:96` | S8786 | Expresión regular con retroceso superlineal |
+| web | `shared/api/client.ts:31` | S8786 | Expresión regular con retroceso superlineal |
+| web | `shared/lib.ts:78` | S8786 | Expresión regular con retroceso superlineal |
+| web | `shared/ui.tsx:233` | S9379 | `autoFocus` reduce accesibilidad |
+| web | `shared/ui.tsx:279` | S9379 | `autoFocus` reduce accesibilidad |
+
+### Comandos
+
+```bash
+# levantar el servidor
+docker compose --env-file .env.sonar -f docker-compose.sonar.yml up -d
+
+# ejecutar pruebas y analisis de las cuatro aplicaciones
+SONAR_TOKEN=<token> bash scripts/sonar-scan.sh
+
+# detener
+docker compose --env-file .env.sonar -f docker-compose.sonar.yml stop
+```
+
+Los servicios usan `restart: "no"`: tras reiniciar Docker hay que levantarlos de nuevo.

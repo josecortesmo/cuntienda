@@ -2,7 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
-  IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -11,8 +11,8 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { Role } from '@prisma/client';
 import { toBoolean } from '../common/query.transformers';
+import { USER_ROLES, UserRole } from './domain/user.entity';
 
 export class CreateUserDto {
   @IsEmail()
@@ -27,8 +27,8 @@ export class CreateUserDto {
   fullName!: string;
 
   @IsOptional()
-  @IsEnum(Role)
-  role?: Role;
+  @IsIn(USER_ROLES)
+  role?: UserRole;
 }
 
 export class UpdateUserDto {
@@ -38,8 +38,8 @@ export class UpdateUserDto {
   fullName?: string;
 
   @IsOptional()
-  @IsEnum(Role)
-  role?: Role;
+  @IsIn(USER_ROLES)
+  role?: UserRole;
 
   @IsOptional()
   @IsBoolean()
@@ -71,8 +71,8 @@ export class QueryUsersDto {
   search?: string;
 
   @IsOptional()
-  @IsEnum(Role)
-  role?: Role;
+  @IsIn(USER_ROLES)
+  role?: UserRole;
 
   @IsOptional()
   @Transform(toBoolean)

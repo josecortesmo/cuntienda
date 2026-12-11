@@ -11,15 +11,14 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { CreateUserDto, QueryUsersDto, ResetPasswordDto, UpdateUserDto } from './users.dto';
-import { UsersService } from './users.service';
+import { UsersService } from './application/users.service';
 
 @ApiBearerAuth()
 @ApiTags('Users')
 @Controller('users')
-@Roles(Role.ADMIN)
+@Roles('ADMIN')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 

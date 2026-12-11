@@ -6,7 +6,11 @@ module.exports = {
   },
   testRegex: '.*\.spec\.ts$',
   moduleFileExtensions: ['ts', 'js', 'json'],
-  collectCoverageFrom: ['src/**/*.ts', '!src/main.ts'],
+  collectCoverageFrom: [
+    'src/**/*.ts',
+    '!src/main.ts',
+    '!src/**/*.spec.ts',
+  ],
   coverageDirectory: './coverage',
   coverageReporters: ['text', 'lcov'],
 };

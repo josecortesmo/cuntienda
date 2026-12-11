@@ -123,7 +123,7 @@ cuntienda/
 ├── docker-compose.prod.yml
 ├── docker-compose.client.yml
 ├── docker-compose.sonar.yml
-├── sonar-project.properties
+├── sonar/*.properties
 ├── .env.example
 ├── .gitignore
 └── readme.md
@@ -521,7 +521,7 @@ El análisis incluye:
 Los archivos principales son:
 
 - docker-compose.sonar.yml
-- sonar-project.properties
+- sonar/*.properties
 - scripts/sonar-scan.sh
 
 La configuración inicial de SonarQube se encuentra en:

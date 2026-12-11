@@ -1,8 +1,12 @@
-
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
+import { AuditPort, AUDIT_PORT } from '../audit/domain/audit.port';
+import { UserRepository, USER_REPOSITORY } from '../users/domain/user.repository';
+import { UsersModule } from '../users/users.module';
+import { AuthService } from './application/auth.service';
 import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
+import { TokenIssuer, TOKEN_ISSUER } from './domain/token-issuer.port';
+import { JwtTokenIssuerAdapter } from './infrastructure/jwt-token-issuer.adapter';
 
 const MIN_SECRET_LENGTH = 32;
 
@@ -18,22 +22,29 @@ const MIN_SECRET_LENGTH = 32;
         }
 
         if (secret.length < MIN_SECRET_LENGTH) {
-          throw new Error(
-            `JWT_SECRET debe tener al menos ${MIN_SECRET_LENGTH} caracteres.`,
-          );
+          throw new Error(`JWT_SECRET debe tener al menos ${MIN_SECRET_LENGTH} caracteres.`);
         }
 
         return {
           secret,
           signOptions: {
-            expiresIn: (process.env.JWT_EXPIRES_IN ?? '1d') as never,
+            expiresIn: (process.env.JWT_EXPIRES_IN ?? '1d') as JwtSignOptions['expiresIn'],
           },
         };
       },
     }),
+    UsersModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [
+    {
+      provide: AuthService,
+      useFactory: (users: UserRepository, tokens: TokenIssuer, audit: AuditPort) =>
+        new AuthService(users, tokens, audit),
+      inject: [USER_REPOSITORY, TOKEN_ISSUER, AUDIT_PORT],
+    },
+    { provide: TOKEN_ISSUER, useClass: JwtTokenIssuerAdapter },
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}
