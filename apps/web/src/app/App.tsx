@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { setSessionToken } from '../shared/api/client';
+import { api } from '../shared/api/client';
+import {
+  clearSession,
+  getSessionToken,
+  saveSession,
+  touchSession,
+} from '../shared/session';
 import {
   BrandMark,
   Button,
@@ -43,6 +49,7 @@ function initials(name: string): string {
 function AppInner(): ReactElement {
   const notify = useToast();
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [booting, setBooting] = useState(true);
   const [route, setRoute] = useState<AppRoute>(readRoute);
 
   const navigate = useCallback((next: AppRoute) => {
@@ -59,8 +66,32 @@ function AppInner(): ReactElement {
   }, []);
 
   useEffect(() => {
+    let active = true;
+
+    async function boot(): Promise<void> {
+      if (!getSessionToken()) {
+        setBooting(false);
+        return;
+      }
+      try {
+        const profile = await api.auth.me();
+        if (active) setUser(profile);
+      } catch {
+        clearSession();
+      } finally {
+        if (active) setBooting(false);
+      }
+    }
+
+    void boot();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     function onUnauthorized(): void {
-      setSessionToken(null);
+      clearSession();
       setUser(null);
       notify('error', 'Sesión expirada. Vuelve a iniciar sesión.');
     }
@@ -68,17 +99,51 @@ function AppInner(): ReactElement {
     return () => window.removeEventListener('cuntienda:unauthorized', onUnauthorized);
   }, [notify]);
 
+  useEffect(() => {
+    if (!user) return;
+
+    function onActivity(): void {
+      touchSession();
+    }
+
+    const events = ['pointerdown', 'keydown', 'scroll', 'mousemove', 'touchstart'] as const;
+    events.forEach((event) => window.addEventListener(event, onActivity, { passive: true }));
+
+    const timer = window.setInterval(() => {
+      if (!getSessionToken()) {
+        setUser(null);
+        notify('info', 'Sesión cerrada por inactividad.');
+      }
+    }, 30_000);
+
+    return () => {
+      events.forEach((event) => window.removeEventListener(event, onActivity));
+      window.clearInterval(timer);
+    };
+  }, [user, notify]);
+
   function logout(): void {
-    setSessionToken(null);
+    clearSession();
     setUser(null);
     notify('info', 'Sesión cerrada.');
+  }
+
+  if (booting) {
+    return (
+      <div className="splash">
+        <BrandMark />
+        <p className="muted">
+          <span className="spinner" aria-hidden="true" /> Cargando…
+        </p>
+      </div>
+    );
   }
 
   if (!user) {
     return (
       <LoginPage
         onLogin={(result) => {
-          setSessionToken(result.accessToken);
+          saveSession(result.accessToken);
           setUser(result.user);
           setRoute('dashboard');
           window.location.hash = '#/dashboard';

@@ -17,9 +17,16 @@ test.describe('Autenticación y sesión', () => {
     await expect(page.getByText('API y BD conectadas')).toBeVisible();
   });
 
-  test('la sesión no persiste al recargar (memoria)', async ({ page }) => {
+  test('la sesión persiste al recargar', async ({ page }) => {
     await login(page);
     await page.reload();
+    await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toHaveCount(0);
+  });
+
+  test('cerrar sesión vuelve al login', async ({ page }) => {
+    await login(page);
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   });
 });

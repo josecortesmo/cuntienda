@@ -11,6 +11,7 @@ import type {
   SalesList,
   UserItem,
 } from '../types';
+import { getSessionToken } from '../session';
 
 /**
  * Cliente HTTP de CUNTienda.
@@ -32,16 +33,6 @@ const configuredOrigin = (import.meta.env.VITE_PUBLIC_API_ORIGIN ?? '')
 
 const TIMEOUT_MS = 15000;
 
-let sessionToken: string | null = null;
-
-export function setSessionToken(token: string | null): void {
-  sessionToken = token;
-}
-
-export function hasSession(): boolean {
-  return sessionToken !== null;
-}
-
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
@@ -62,8 +53,9 @@ function toQuery(params: Record<string, string | number | boolean | undefined>):
 async function request<T>(path: `/api/${string}`, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (options.auth !== false && sessionToken) {
-    headers.Authorization = `Bearer ${sessionToken}`;
+  const token = options.auth === false ? null : getSessionToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
 
   const controller = new AbortController();

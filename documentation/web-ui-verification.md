@@ -36,9 +36,9 @@ apps/web/src/
 | Script | Comando | Resultado |
 |---|---|---|
 | `npm run lint` | `eslint .` | **0 errores, 0 warnings** |
-| `npm test` | `vitest run` | **20 pruebas, 4 archivos** |
+| `npm test` | `vitest run` | **57 pruebas, 8 archivos** |
 | `npm run test:coverage` | `vitest run --coverage` | LCOV en `coverage/lcov.info` |
-| `npm run e2e` | `playwright test` | **7 pruebas** (navegador visible) |
+| `npm run e2e` | `playwright test` | **10 pruebas** (navegador visible) |
 | `npm run build` | `tsc --noEmit && vite build` | PASS |
 
 ### TypeScript y ESLint
@@ -76,12 +76,13 @@ El objetivo del plan (≥60 % de negocio) se alcanza en `products` y `shared/lib
 
 **E2E (Playwright, navegador visible)**
 1. Login válido.
-2. La sesión no persiste al recargar (memoria).
-3. Productos: listado.
-4. Productos: alta valida campos.
-5. Productos: sin overflow en 390 px.
-6. Catálogo vivo disponible.
-7. Usuarios: listado y rol.
+2. La sesión persiste al recargar.
+3. Cerrar sesión vuelve al login.
+4. Productos: listado.
+5. Productos: alta valida campos.
+6. Productos: sin overflow en 390 px.
+7. Catálogo vivo disponible.
+8. Usuarios: listado y rol.
 
 ## 5. Cumplimiento del plan
 
@@ -94,7 +95,7 @@ El objetivo del plan (≥60 % de negocio) se alcanza en `products` y `shared/lib
 | Productos e inventario (Elizabeth) | Cumple |
 | Usuarios y roles (Elizabeth) | Cumple |
 | Paginación, stock bajo, activo/inactivo | Cumple |
-| Sesión JWT en memoria, sin `localStorage` | Cumple |
+| Sesión persistente con cierre por inactividad (1 h) | Cumple (decisión del owner) |
 | 204 sin parseo; 401 limpia sesión; 403 informa | Cumple |
 | Timeout y AbortController | Cumple |
 | UI restrictiva por rol | Cumple |

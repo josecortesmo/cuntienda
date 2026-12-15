@@ -1,4 +1,4 @@
-import { Prisma, Role } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 import type { AuthUser } from '../../src/common/auth.decorators';
 import type { ProductEntity, SaleProduct } from '../../src/products/domain/product.entity';
@@ -81,4 +81,4 @@ export declare const productEntity: (overrides?: Partial<ProductEntity>) => Prod
 export declare const saleProduct: (overrides?: Partial<SaleProduct>) => SaleProduct;
 export declare const saleEntity: (overrides?: Partial<SaleEntity>) => SaleEntity;
 export declare const saleSummary: (overrides?: Partial<SaleSummary>) => SaleSummary;
-export { Prisma, Role };
+export { Prisma };
