@@ -103,6 +103,7 @@ test.describe('Ventas (Steven, provisional)', () => {
     const dialog = page.getByRole('dialog', { name: 'Confirmar venta' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('¿Seguro que deseas registrar esta venta?')).toBeVisible();
+    await expect(dialog.getByText('Método de pago: Efectivo')).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);

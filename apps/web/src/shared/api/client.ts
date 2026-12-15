@@ -6,6 +6,7 @@ import type {
   Indicators,
   LoginResponse,
   Paginated,
+  PaymentMethod,
   Product,
   Sale,
   SalesList,
@@ -204,6 +205,7 @@ export const api = {
     create: (payload: {
       items: Array<{ productId: string; quantity: number }>;
       note?: string;
+      paymentMethod?: PaymentMethod;
     }): Promise<Sale> => request<Sale>('/api/sales', { method: 'POST', body: payload }),
 
     list: (params: {

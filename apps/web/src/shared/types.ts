@@ -57,11 +57,14 @@ export interface SaleItem {
   subtotal: string;
 }
 
+export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD';
+
 export interface Sale {
   id: string;
   userId: string;
   userName?: string;
   total: string;
+  paymentMethod: PaymentMethod;
   note: string | null;
   createdAt: string;
   items: SaleItem[];
@@ -72,6 +75,7 @@ export interface SaleListItem {
   userId: string;
   userName: string;
   total: string;
+  paymentMethod: PaymentMethod;
   itemsCount: number;
   createdAt: string;
 }

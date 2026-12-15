@@ -5,6 +5,7 @@ import {
   ConfirmDialog,
   Dialog,
   EmptyState,
+  Select,
   Spinner,
   useToast,
 } from '../../shared/ui';
@@ -17,7 +18,15 @@ import {
   MAX_QUANTITY,
   validateSale,
 } from './validation';
-import type { AuthUser, Indicators, Product, Sale, SaleListItem } from '../../shared/types';
+import { PAYMENT_OPTIONS, paymentMethodLabel } from './payment';
+import type {
+  AuthUser,
+  Indicators,
+  PaymentMethod,
+  Product,
+  Sale,
+  SaleListItem,
+} from '../../shared/types';
 
 type CartLine = { product: Product; quantity: number };
 
@@ -32,6 +41,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
   const [searching, setSearching] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [note, setNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [saleError, setSaleError] = useState<string | null>(null);
@@ -165,11 +175,13 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
       await api.sales.create({
         items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
         note: normalizeWhitespace(note) || undefined,
+        paymentMethod,
       });
       notify('success', 'Venta registrada.');
       setConfirming(false);
       setCart([]);
       setNote('');
+      setPaymentMethod('CASH');
       setSearch('');
       setSubmitAttempted(false);
       if (isAdmin) {
@@ -334,6 +346,15 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
               </ul>
             )}
 
+            <Select
+              id="sale-payment"
+              label="Método de pago"
+              value={paymentMethod}
+              onChange={setPaymentMethod}
+              options={PAYMENT_OPTIONS}
+              required
+            />
+
             <label className="field">
               <span>Nota (opcional)</span>
               <input
@@ -398,6 +419,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                     <tr>
                       <th>Fecha</th>
                       <th>Vendedor</th>
+                      <th>Pago</th>
                       <th className="num">Ítems</th>
                       <th className="num">Total</th>
                       <th className="actions-col">Detalle</th>
@@ -408,6 +430,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                       <tr key={sale.id}>
                         <td>{formatDateTime(sale.createdAt)}</td>
                         <td>{sale.userName}</td>
+                        <td>{paymentMethodLabel(sale.paymentMethod)}</td>
                         <td className="num">{sale.itemsCount}</td>
                         <td className="num">{formatMoney(sale.total)}</td>
                         <td className="actions-col">
@@ -493,6 +516,9 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                 <span>Total</span>
                 <strong>{formatMoney(total)}</strong>
               </div>
+              <p className="muted small">
+                Método de pago: {paymentMethodLabel(paymentMethod)}
+              </p>
               {note.trim() && <p className="muted small">Nota: {note.trim()}</p>}
             </>
           }
@@ -512,7 +538,8 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
           }
         >
           <p className="muted small">
-            {formatDateTime(detail.createdAt)} · {detail.userName ?? '—'}
+            {formatDateTime(detail.createdAt)} · {detail.userName ?? '—'} · Pago:{' '}
+            {paymentMethodLabel(detail.paymentMethod)}
           </p>
           <div className="table-wrap">
             <table className="table table-compact">
