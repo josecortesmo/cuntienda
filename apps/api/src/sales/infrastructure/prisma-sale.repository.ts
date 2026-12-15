@@ -79,6 +79,7 @@ export class PrismaSaleRepository implements SaleRepository {
         orderBy: { createdAt: 'desc' },
         include: {
           user: { select: { fullName: true } },
+          refund: { select: { number: true } },
           _count: { select: { items: true } },
         },
       }),
@@ -94,16 +95,21 @@ export class PrismaSaleRepository implements SaleRepository {
   async findById(id: string): Promise<SaleEntity | null> {
     const sale = await this.prisma.sale.findUnique({
       where: { id },
-      include: { items: true, user: { select: { fullName: true } } },
+      include: {
+        items: true,
+        user: { select: { fullName: true } },
+        refund: { select: { number: true } },
+      },
     });
 
     return sale ? toSaleEntity(sale) : null;
   }
 
   async indicators(query: IndicatorQuery): Promise<IndicatorResult> {
-    const where: Prisma.SaleWhereInput = { createdAt: { gte: query.from, lte: query.to } };
+    const period = { gte: query.from, lte: query.to };
+    const where: Prisma.SaleWhereInput = { createdAt: period, refund: { is: null } };
 
-    const [aggregate, top] = await this.prisma.$transaction([
+    const [aggregate, top, voided] = await this.prisma.$transaction([
       this.prisma.sale.aggregate({ where, _sum: { total: true }, _count: true }),
       this.prisma.saleItem.groupBy({
         by: ['productId'],
@@ -111,6 +117,11 @@ export class PrismaSaleRepository implements SaleRepository {
         _sum: { quantity: true, subtotal: true },
         orderBy: { _sum: { subtotal: 'desc' } },
         take: query.topLimit,
+      }),
+      this.prisma.refund.aggregate({
+        where: { createdAt: period },
+        _sum: { total: true },
+        _count: true,
       }),
     ]);
 
@@ -127,13 +138,17 @@ export class PrismaSaleRepository implements SaleRepository {
                COALESCE(SUM(total), 0)::text AS amount
         FROM sales
         WHERE created_at >= ${query.from} AND created_at <= ${query.to}
+          AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.sale_id = sales.id)
         GROUP BY 1
         ORDER BY 1
       `,
     );
 
+    const count = typeof aggregate._count === 'number' ? aggregate._count : 0;
+    const voidedCount = typeof voided._count === 'number' ? voided._count : 0;
+
     return {
-      count: aggregate._count,
+      count,
       totalAmount: Money.fromDecimal((aggregate._sum.total ?? new Prisma.Decimal(0)).toFixed(2)),
       top: top.map((row) => ({
         productId: row.productId,
@@ -146,6 +161,8 @@ export class PrismaSaleRepository implements SaleRepository {
         count: row.count,
         amount: Money.fromDecimal(Number(row.amount).toFixed(2)),
       })),
+      voidedCount,
+      voidedAmount: Money.fromDecimal((voided._sum.total ?? new Prisma.Decimal(0)).toFixed(2)),
     };
   }
 }

@@ -1,6 +1,7 @@
 import { Money } from '../../common/domain/money';
 import { PaymentMethodValue } from '../domain/payment-method';
 import { SaleEntity, SaleSummary } from '../domain/sale.entity';
+import { formatRefundCode } from '../domain/refund.entity';
 
 type DecimalLike = { toFixed(digits: number): string };
 
@@ -13,6 +14,7 @@ type SaleRow = {
   createdAt: Date;
   updatedById: string | null;
   user?: { fullName: string };
+  refund?: { number: number } | null;
   items: Array<{
     id: string;
     productId: string;
@@ -36,6 +38,8 @@ export const toSaleEntity = (sale: SaleRow): SaleEntity => ({
   note: sale.note,
   createdAt: sale.createdAt,
   updatedById: sale.updatedById,
+  voided: Boolean(sale.refund),
+  refundCode: sale.refund ? formatRefundCode(sale.refund.number) : null,
   items: sale.items.map((item) => ({
     id: item.id,
     productId: item.productId,
@@ -55,6 +59,7 @@ type SummaryRow = {
   createdAt: Date;
   user: { fullName: string };
   _count: { items: number };
+  refund?: { number: number } | null;
 };
 
 export const toSaleSummary = (row: SummaryRow): SaleSummary => ({
@@ -65,4 +70,5 @@ export const toSaleSummary = (row: SummaryRow): SaleSummary => ({
   paymentMethod: toPaymentMethod(row.paymentMethod),
   itemsCount: row._count.items,
   createdAt: row.createdAt,
+  voided: Boolean(row.refund),
 });

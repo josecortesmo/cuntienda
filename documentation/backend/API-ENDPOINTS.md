@@ -56,8 +56,12 @@ Montos: `Decimal(12,2)` serializado como **string** (`"12.50"`). Fechas: ISO 860
 | 18 | GET     | `/sales/:id`          | ADMIN       | 200    |
 | 19 | GET     | `/sales/indicators`   | ADMIN       | 200    |
 | 20 | GET     | `/health`             | público    | 200    |
+| 21 | POST    | `/sales/:id/void`     | ADMIN       | 201    |
+| 22 | GET     | `/refunds`            | ADMIN       | 200    |
+| 23 | GET     | `/refunds/indicators` | ADMIN       | 200    |
+| 24 | GET     | `/refunds/:id`        | ADMIN       | 200    |
 
-**Total: 20 endpoints.**
+**Total: 24 endpoints.**
 
 ---
 
@@ -403,6 +407,102 @@ Response 503 si la base no responde.
 
 ---
 
+
+## Refunds
+
+Anulacion de facturas (ventas). La venta original no se modifica ni se borra: se copia completa
+en `refunds` + `refund_items` con consecutivo propio (`number` + `code` = `DEV-000001`).
+El **motivo (`reason`) es opcional** (max. 200 caracteres).
+
+Cambios aditivos en ventas: `GET /sales` y `GET /sales/:id` agregan `voided` (y `refundCode` en detalle);
+`GET /sales/indicators` excluye ventas anuladas y agrega `voidedCount` y `voidedAmount`.
+
+### 21. POST `/sales/:id/void` (ADMIN)
+
+Request:
+
+```json
+{ "reason": "Cliente devuelve la compra" }
+```
+
+Response 201:
+
+```json
+{
+  "id": "uuid-refund",
+  "number": 1,
+  "code": "DEV-000001",
+  "saleId": "uuid-sale",
+  "userId": "uuid-owner",
+  "userName": "Administrador",
+  "voidedById": "uuid-admin",
+  "voidedByName": "Administrador",
+  "total": "12500.00",
+  "paymentMethod": "CARD",
+  "note": "para anular",
+  "reason": "Cliente devuelve la compra",
+  "saleCreatedAt": "2026-12-15T20:10:10.292Z",
+  "createdAt": "2026-12-15T20:10:10.588Z",
+  "itemsCount": 1,
+  "items": [
+    {
+      "id": "uuid-refund-item",
+      "productId": "uuid-product",
+      "productSku": "CAF-001",
+      "productName": "Cafe 500g",
+      "quantity": 1,
+      "unitPrice": "12500.00",
+      "subtotal": "12500.00"
+    }
+  ]
+}
+```
+
+Errores: 400 motivo > 200 · 401 · 403 no ADMIN · 404 venta inexistente · 409 la venta ya fue anulada.
+En una transaccion repone el stock de cada item, copia la venta y registra auditoria `VOID`.
+
+### 22. GET `/refunds` (ADMIN)
+
+Query: `from`, `to` (ISO 8601), `page`, `limit`. Response 200:
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid-refund", "number": 1, "code": "DEV-000001",
+      "saleId": "uuid-sale", "userId": "uuid-owner", "userName": "Administrador",
+      "voidedByName": "Administrador", "total": "12500.00", "paymentMethod": "CARD",
+      "reason": "Cliente devuelve la compra",
+      "createdAt": "2026-12-15T20:10:10.588Z", "itemsCount": 1
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 },
+  "totals": { "count": 1, "amount": "12500.00" }
+}
+```
+
+### 23. GET `/refunds/indicators` (ADMIN)
+
+Query: `from`, `to`, `groupBy` (`day|month`, default `day`). Response 200:
+
+```json
+{
+  "from": "2026-11-15T00:00:00.000Z",
+  "to": "2026-12-15T23:59:59.999Z",
+  "refundsCount": 1,
+  "totalAmount": "12500.00",
+  "averageAmount": "12500.00",
+  "byPaymentMethod": [ { "paymentMethod": "CARD", "count": 1, "amount": "12500.00" } ],
+  "series": [ { "date": "2026-12-15", "refundsCount": 1, "amount": "12500.00" } ]
+}
+```
+
+### 24. GET `/refunds/:id` (ADMIN)
+
+Detalle con items (mismo formato del 201). Errores: 401 · 403 · 404.
+
+---
+
 ## DTOs compartidos
 
 | DTO                                      | Uso                                              |
@@ -413,6 +513,9 @@ Response 503 si la base no responde.
 | `SaleResponseDto` / `SaleSummaryDto` | salida de venta                                  |
 | `IndicatorsResponseDto`                | salida de indicadores                            |
 | `PaginatedDto<T>`                      | `data` + `meta`                              |
+| `VoidSaleDto`                          | `reason` opcional (max. 200)                       |
+| `QueryRefundsDto` / `RefundIndicatorsQueryDto` | filtros de devoluciones                     |
+| `RefundResponseDto` / `RefundSummaryDto` | salida de devolucion (con `code`)             |
 
 ## Matriz de permisos
 
@@ -423,4 +526,6 @@ Response 503 si la base no responde.
 | Crear / editar / borrar productos   | sí   | no      |
 | Registrar venta                     | sí   | sí     |
 | Listar ventas e indicadores         | sí   | no      |
+| Anular venta                       | sí   | no      |
+| Consultar devoluciones e indicadores | sí   | no      |
 | Gestionar usuarios                  | sí   | no      |

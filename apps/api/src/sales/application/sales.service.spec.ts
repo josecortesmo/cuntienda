@@ -126,6 +126,8 @@ describe('SalesService', () => {
     sales.indicators.mockResolvedValueOnce({
       count: 2,
       totalAmount: Money.fromDecimal('3000.00'),
+      voidedCount: 1,
+      voidedAmount: Money.fromDecimal('1500.00'),
       top: [{ productId: saleProduct().id, name: 'Cafe 500 g', quantity: 2, amount: Money.fromDecimal('3000.00') }],
       series: [{ date: '2026-12-10', count: 2, amount: Money.fromDecimal('3000.00') }],
     });
@@ -134,6 +136,8 @@ describe('SalesService', () => {
 
     expect(result.salesCount).toBe(2);
     expect(result.averageTicket).toBe('1500.00');
+    expect(result.voidedCount).toBe(1);
+    expect(result.voidedAmount).toBe('1500.00');
     expect(result.topProducts[0].name).toBe('Cafe 500 g');
     expect(result.series[0].amount).toBe('3000.00');
   });
