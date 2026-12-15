@@ -93,6 +93,7 @@ export class SalesService {
         paymentMethod: sale.paymentMethod,
         itemsCount: sale.itemsCount,
         createdAt: sale.createdAt,
+        voided: sale.voided,
       })),
       meta: { page, limit, total: result.total, totalPages: Math.ceil(result.total / limit) },
       totals: { count: result.total, amount: result.totalAmount.format() },
@@ -122,6 +123,8 @@ export class SalesService {
       salesCount: result.count,
       totalAmount: result.totalAmount.format(),
       averageTicket: result.totalAmount.divide(result.count).format(),
+      voidedCount: result.voidedCount,
+      voidedAmount: result.voidedAmount.format(),
       topProducts: result.top.map((row) => ({
         productId: row.productId,
         name: row.name,
@@ -146,6 +149,8 @@ export class SalesService {
       note: sale.note,
       createdAt: sale.createdAt,
       updatedById: sale.updatedById,
+      voided: sale.voided,
+      refundCode: sale.refundCode,
       items: sale.items.map((item) => ({
         id: item.id,
         productId: item.productId,

@@ -1,4 +1,4 @@
-export type AuditAction = 'CREATE' | 'UPDATE' | 'DEACTIVATE' | 'LOGIN' | 'SALE';
+export type AuditAction = 'CREATE' | 'UPDATE' | 'DEACTIVATE' | 'LOGIN' | 'SALE' | 'VOID';
 export type AuditEntity = 'USER' | 'PRODUCT' | 'SALE';
 
 export interface AuditPort {

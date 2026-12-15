@@ -9,12 +9,18 @@ describe('SalesController', () => {
     indicators: fn({}),
     findOne: fn({}),
   };
-  const controller = new SalesController(service as never);
+  const refunds = { voidSale: fn({}) };
+  const controller = new SalesController(service as never, refunds as never);
   const saleId = '33333333-3333-4333-8333-333333333333';
 
   it('delega la creacion de la venta', async () => {
     await controller.create({ items: [{ productId: '22222222-2222-4222-8222-222222222222', quantity: 1 }] }, actor);
     expect(service.create).toHaveBeenCalledWith(expect.any(Object), actor.id);
+  });
+
+  it('delega la anulacion en RefundsService', async () => {
+    await controller.voidSale(saleId, { reason: 'prueba' }, actor);
+    expect(refunds.voidSale).toHaveBeenCalledWith(saleId, { reason: 'prueba' }, actor.id);
   });
 
   it('delega el listado', async () => {

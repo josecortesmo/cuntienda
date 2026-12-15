@@ -51,6 +51,11 @@ Estados: **Automatizado** (existe y pasa), **Pendiente** (definido, sin implemen
 | TC-VEN-03 | RF-VEN-01 | Total de la venta | Dos ítems | `total = Σ subtotal` | Pendiente |
 | TC-VEN-04 | RF-VEN-01 | Producto repetido en la venta | Dos líneas del mismo producto | 400 o consolidación | Pendiente |
 | TC-VEN-05 | RF-VEN-02 | Indicadores del período | Ventas del día | Totales correctos | Pendiente |
+| TC-VEN-06 | Devoluciones | Anular venta | Venta existente | 201 + devolucion con items y stock repuesto | Automatizado |
+| TC-VEN-07 | Devoluciones | Anular venta dos veces | Venta ya anulada | 409 y sin cambios | Automatizado |
+| TC-VEN-08 | Devoluciones | Listar y consultar devoluciones | Token admin | 200 con items y totales | Automatizado |
+| TC-VEN-09 | Devoluciones | Indicadores de devoluciones | Devoluciones en el rango | conteo, monto, promedio y desglose | Automatizado |
+| TC-VEN-10 | RF-VEN-02 | Indicadores de ventas excluyen anuladas | Venta anulada | No suma y reporta `voidedCount` y `voidedAmount` | Automatizado |
 | TC-USU-01 | RF-USU-01 | Crear usuario | Token admin | 201 sin `passwordHash` | Pendiente |
 | TC-USU-02 | RF-USU-01 | Crear usuario como cajero | Token cajero | 403 | Pendiente |
 | TC-USU-03 | RF-USU-02 | Desactivar usuario con ventas | Usuario con ventas | 204 y ventas intactas | Pendiente |
