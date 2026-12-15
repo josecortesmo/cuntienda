@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { api } from '../shared/api/client';
+import { ApiError, api } from '../shared/api/client';
 import {
   clearSession,
   getSessionToken,
@@ -7,6 +7,7 @@ import {
   touchSession,
 } from '../shared/session';
 import {
+  Alert,
   BrandMark,
   Button,
   HealthBadge,
@@ -50,6 +51,8 @@ function AppInner(): ReactElement {
   const notify = useToast();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [booting, setBooting] = useState(true);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [bootKey, setBootKey] = useState(0);
   const [route, setRoute] = useState<AppRoute>(readRoute);
 
   const navigate = useCallback((next: AppRoute) => {
@@ -69,6 +72,7 @@ function AppInner(): ReactElement {
     let active = true;
 
     async function boot(): Promise<void> {
+      setBootError(null);
       if (!getSessionToken()) {
         setBooting(false);
         return;
@@ -76,8 +80,13 @@ function AppInner(): ReactElement {
       try {
         const profile = await api.auth.me();
         if (active) setUser(profile);
-      } catch {
-        clearSession();
+      } catch (error) {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          clearSession();
+        } else {
+          setBootError('No se pudo verificar la sesión. Revisa la conexión con la API.');
+        }
       } finally {
         if (active) setBooting(false);
       }
@@ -87,7 +96,7 @@ function AppInner(): ReactElement {
     return () => {
       active = false;
     };
-  }, []);
+  }, [bootKey]);
 
   useEffect(() => {
     function onUnauthorized(): void {
@@ -128,6 +137,11 @@ function AppInner(): ReactElement {
     notify('info', 'Sesión cerrada.');
   }
 
+  function retryBoot(): void {
+    setBooting(true);
+    setBootKey((key) => key + 1);
+  }
+
   if (booting) {
     return (
       <div className="splash">
@@ -135,6 +149,16 @@ function AppInner(): ReactElement {
         <p className="muted">
           <span className="spinner" aria-hidden="true" /> Cargando…
         </p>
+      </div>
+    );
+  }
+
+  if (bootError) {
+    return (
+      <div className="splash">
+        <BrandMark />
+        <Alert tone="error">{bootError}</Alert>
+        <Button onClick={retryBoot}>Reintentar</Button>
       </div>
     );
   }

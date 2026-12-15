@@ -38,7 +38,7 @@ apps/web/src/
 | `npm run lint` | `eslint .` | **0 errores, 0 warnings** |
 | `npm test` | `vitest run` | **57 pruebas, 8 archivos** |
 | `npm run test:coverage` | `vitest run --coverage` | LCOV en `coverage/lcov.info` |
-| `npm run e2e` | `playwright test` | **10 pruebas** (navegador visible) |
+| `npm run e2e` | `playwright test` | **11 pruebas** (navegador visible) |
 | `npm run build` | `tsc --noEmit && vite build` | PASS |
 
 ### TypeScript y ESLint
@@ -83,6 +83,7 @@ El objetivo del plan (≥60 % de negocio) se alcanza en `products` y `shared/lib
 6. Productos: sin overflow en 390 px.
 7. Catálogo vivo disponible.
 8. Usuarios: listado y rol.
+9. Token inválido: se limpia y vuelve al login.
 
 ## 5. Cumplimiento del plan
 

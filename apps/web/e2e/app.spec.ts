@@ -29,6 +29,18 @@ test.describe('Autenticación y sesión', () => {
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   });
+
+  test('un token inválido se limpia al cargar y vuelve al login', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => {
+      localStorage.setItem('cuntienda.session.token', 'token-invalido');
+      localStorage.setItem('cuntienda.session.lastActivity', String(Date.now()));
+    });
+    await page.reload();
+
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('cuntienda.session.token'))).toBeNull();
+  });
 });
 
 test.describe('Productos (Elizabeth)', () => {
