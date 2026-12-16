@@ -82,6 +82,8 @@ export class SalesService {
       from: query.from ? new Date(query.from) : undefined,
       to: query.to ? new Date(query.to) : undefined,
       userId: query.userId,
+      search: query.search?.trim() || undefined,
+      paymentMethod: query.paymentMethod,
     });
 
     return {
@@ -121,6 +123,9 @@ export class SalesService {
       to,
       salesCount: result.count,
       totalAmount: result.totalAmount.format(),
+      costAmount: result.costAmount.format(),
+      profitAmount: result.profitAmount.format(),
+      marginPercent: this.margin(result.totalAmount, result.profitAmount),
       averageTicket: result.totalAmount.divide(result.count).format(),
       topProducts: result.top.map((row) => ({
         productId: row.productId,
@@ -128,12 +133,25 @@ export class SalesService {
         quantity: row.quantity,
         amount: row.amount.format(),
       })),
+      payments: result.payments.map((row) => ({
+        method: row.method,
+        count: row.count,
+        amount: row.amount.format(),
+      })),
       series: result.series.map((row) => ({
         date: row.date,
         salesCount: row.count,
         amount: row.amount.format(),
+        cost: row.cost.format(),
+        profit: row.profit.format(),
       })),
     };
+  }
+
+  private margin(revenue: Money, profit: Money): number {
+    const total = Number(revenue.format());
+    if (total === 0) return 0;
+    return Number(((Number(profit.format()) / total) * 100).toFixed(2));
   }
 
   private present(sale: SaleEntity) {

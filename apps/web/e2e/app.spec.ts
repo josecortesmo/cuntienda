@@ -52,7 +52,7 @@ test.describe('Productos (Elizabeth)', () => {
       .click();
     await expect(page.getByRole('heading', { name: 'Productos', level: 1 })).toBeVisible();
     await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByText('CAF-500')).toBeVisible();
+    await expect(page.getByText('Nike Air Max 90 Negro')).toBeVisible();
   });
 
   test('abre el alta y valida campos obligatorios', async ({ page }) => {
@@ -97,7 +97,7 @@ test.describe('Ventas (Steven, provisional)', () => {
       .getByRole('button', { name: 'Ventas', exact: true })
       .click();
 
-    await page.getByRole('button', { name: 'Agregar' }).first().click();
+    await page.locator('button:has-text("Agregar"):not([disabled])').first().click();
     await page.getByRole('button', { name: 'Registrar venta' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Confirmar venta' });
@@ -107,6 +107,26 @@ test.describe('Ventas (Steven, provisional)', () => {
 
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('filtra el historial por pago y búsqueda', async ({ page }) => {
+    await login(page);
+    await page
+      .getByRole('navigation', { name: 'Navegación principal' })
+      .getByRole('button', { name: 'Ventas', exact: true })
+      .click();
+    await page.getByRole('tab', { name: 'Historial' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Últimas ventas' })).toBeVisible();
+
+    await page.getByLabel('Filtrar por método de pago').selectOption('CASH');
+    await expect(page.locator('tbody tr').first()).toContainText('Efectivo');
+
+    await page.fill('#sales-history-search', 'zzzz-no-existe');
+    await expect(page.getByText('No hay ventas para los filtros aplicados.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Limpiar' }).click();
+    await expect(page.locator('tbody tr').first()).toBeVisible();
   });
 });
 

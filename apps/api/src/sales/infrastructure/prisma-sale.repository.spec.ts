@@ -127,7 +127,10 @@ describe('PrismaSaleRepository', () => {
       { productId: itemRow.productId, _sum: { quantity: 2, subtotal: new Prisma.Decimal('3000.00') } },
     ]);
     prisma.product.findMany.mockResolvedValueOnce([{ id: itemRow.productId, name: 'Cafe 500 g' }]);
-    prisma.$queryRaw.mockResolvedValueOnce([{ date: '2026-12-10', count: 2, amount: '3000.00' }]);
+    prisma.$queryRaw
+      .mockResolvedValueOnce([{ cost: '1800.00' }])
+      .mockResolvedValueOnce([{ method: 'CASH', count: 2, amount: '3000.00' }])
+      .mockResolvedValueOnce([{ date: '2026-12-10', count: 2, amount: '3000.00', cost: '1800.00' }]);
 
     const result = await repo.indicators({
       from: new Date('2026-12-01'),
@@ -138,15 +141,22 @@ describe('PrismaSaleRepository', () => {
 
     expect(result.count).toBe(2);
     expect(result.totalAmount.format()).toBe('3000.00');
+    expect(result.costAmount.format()).toBe('1800.00');
+    expect(result.profitAmount.format()).toBe('1200.00');
+    expect(result.payments[0].method).toBe('CASH');
     expect(result.top[0].name).toBe('Cafe 500 g');
     expect(result.series[0].amount.format()).toBe('3000.00');
+    expect(result.series[0].profit.format()).toBe('1200.00');
   });
 
   it('soporta indicadores sin ventas', async () => {
     prisma.sale.aggregate.mockResolvedValueOnce({ _count: 0, _sum: { total: null } });
     prisma.saleItem.groupBy.mockResolvedValueOnce([]);
     prisma.product.findMany.mockResolvedValueOnce([]);
-    prisma.$queryRaw.mockResolvedValueOnce([]);
+    prisma.$queryRaw
+      .mockResolvedValueOnce([{ cost: '0' }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
 
     const result = await repo.indicators({
       from: new Date('2026-12-01'),

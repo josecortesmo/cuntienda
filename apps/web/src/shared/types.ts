@@ -90,6 +90,8 @@ export interface IndicatorPoint {
   date: string;
   salesCount: number;
   amount: string;
+  cost: string;
+  profit: string;
 }
 
 export interface Indicators {
@@ -97,8 +99,12 @@ export interface Indicators {
   to: string;
   salesCount: number;
   totalAmount: string;
+  costAmount: string;
+  profitAmount: string;
+  marginPercent: number;
   averageTicket: string;
   topProducts: Array<{ productId: string; name: string; quantity: number; amount: string }>;
+  payments: Array<{ method: PaymentMethod; count: number; amount: string }>;
   series: IndicatorPoint[];
 }
 

@@ -213,6 +213,9 @@ export const api = {
       limit?: number;
       from?: string;
       to?: string;
+      userId?: string;
+      search?: string;
+      paymentMethod?: PaymentMethod;
     }): Promise<SalesList> => request<SalesList>(`/api/sales${toQuery(params)}`),
 
     findOne: (id: string): Promise<Sale> => request<Sale>(`/api/sales/${id}`),

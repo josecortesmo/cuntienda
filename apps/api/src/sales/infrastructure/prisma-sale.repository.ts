@@ -11,7 +11,7 @@ import {
   SaleListResult,
 } from '../domain/sale.entity';
 import { SaleRepository } from '../domain/sale.repository';
-import { toSaleEntity, toSaleSummary } from './sale.mapper';
+import { toPaymentMethod, toSaleEntity, toSaleSummary } from './sale.mapper';
 import { Money } from '../../common/domain/money';
 
 @Injectable()
@@ -59,6 +59,16 @@ export class PrismaSaleRepository implements SaleRepository {
   async list(query: SaleListQuery): Promise<SaleListResult> {
     const where: Prisma.SaleWhereInput = {
       ...(query.userId ? { userId: query.userId } : {}),
+      ...(query.paymentMethod ? { paymentMethod: query.paymentMethod } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { user: { fullName: { contains: query.search, mode: 'insensitive' } } },
+              { items: { some: { productName: { contains: query.search, mode: 'insensitive' } } } },
+              { items: { some: { productSku: { contains: query.search, mode: 'insensitive' } } } },
+            ],
+          }
+        : {}),
       ...(query.from || query.to
         ? {
             createdAt: {
@@ -103,7 +113,7 @@ export class PrismaSaleRepository implements SaleRepository {
   async indicators(query: IndicatorQuery): Promise<IndicatorResult> {
     const where: Prisma.SaleWhereInput = { createdAt: { gte: query.from, lte: query.to } };
 
-    const [aggregate, top] = await this.prisma.$transaction([
+    const [aggregate, top, costRows, paymentRows] = await this.prisma.$transaction([
       this.prisma.sale.aggregate({ where, _sum: { total: true }, _count: true }),
       this.prisma.saleItem.groupBy({
         by: ['productId'],
@@ -112,6 +122,21 @@ export class PrismaSaleRepository implements SaleRepository {
         orderBy: { _sum: { subtotal: 'desc' } },
         take: query.topLimit,
       }),
+      this.prisma.$queryRaw<Array<{ cost: string }>>(Prisma.sql`
+        SELECT COALESCE(SUM(si.unit_cost * si.quantity), 0)::text AS cost
+        FROM sale_items si
+        JOIN sales s ON s.id = si.sale_id
+        WHERE s.created_at >= ${query.from} AND s.created_at <= ${query.to}
+      `),
+      this.prisma.$queryRaw<Array<{ method: string; count: number; amount: string }>>(Prisma.sql`
+        SELECT payment_method::text AS method,
+               COUNT(*)::int AS count,
+               COALESCE(SUM(total), 0)::text AS amount
+        FROM sales
+        WHERE created_at >= ${query.from} AND created_at <= ${query.to}
+        GROUP BY payment_method
+        ORDER BY payment_method
+      `),
     ]);
 
     const products = await this.prisma.product.findMany({
@@ -120,29 +145,52 @@ export class PrismaSaleRepository implements SaleRepository {
     });
     const names = new Map(products.map((product) => [product.id, product.name]));
 
-    const series = await this.prisma.$queryRaw<Array<{ date: string; count: number; amount: string }>>(
+    const series = await this.prisma.$queryRaw<
+      Array<{ date: string; count: number; amount: string; cost: string }>
+    >(
       Prisma.sql`
-        SELECT to_char(date_trunc(${query.groupBy}, created_at), 'YYYY-MM-DD') AS date,
+        SELECT to_char(date_trunc(${query.groupBy}, s.created_at), 'YYYY-MM-DD') AS date,
                COUNT(*)::int AS count,
-               COALESCE(SUM(total), 0)::text AS amount
-        FROM sales
-        WHERE created_at >= ${query.from} AND created_at <= ${query.to}
+               COALESCE(SUM(s.total), 0)::text AS amount,
+               COALESCE(SUM(
+                 (SELECT COALESCE(SUM(si.unit_cost * si.quantity), 0)
+                  FROM sale_items si WHERE si.sale_id = s.id)
+               ), 0)::text AS cost
+        FROM sales s
+        WHERE s.created_at >= ${query.from} AND s.created_at <= ${query.to}
         GROUP BY 1
         ORDER BY 1
       `,
     );
 
+    const totalAmount = Money.fromDecimal((aggregate._sum.total ?? new Prisma.Decimal(0)).toFixed(2));
+    const costAmount = Money.fromDecimal(Number(costRows[0]?.cost ?? 0).toFixed(2));
+    const profitAmount = totalAmount.subtract(costAmount);
+
     return {
       count: aggregate._count,
-      totalAmount: Money.fromDecimal((aggregate._sum.total ?? new Prisma.Decimal(0)).toFixed(2)),
+      totalAmount,
+      costAmount,
+      profitAmount,
       top: top.map((row) => ({
         productId: row.productId,
         name: names.get(row.productId) ?? '',
         quantity: row._sum.quantity ?? 0,
         amount: Money.fromDecimal((row._sum.subtotal ?? new Prisma.Decimal(0)).toFixed(2)),
       })),
-      series: series.map((row) => ({
-        date: row.date,
+      series: series.map((row) => {
+        const amount = Money.fromDecimal(Number(row.amount).toFixed(2));
+        const cost = Money.fromDecimal(Number(row.cost).toFixed(2));
+        return {
+          date: row.date,
+          count: row.count,
+          amount,
+          cost,
+          profit: amount.subtract(cost),
+        };
+      }),
+      payments: paymentRows.map((row) => ({
+        method: toPaymentMethod(row.method),
         count: row.count,
         amount: Money.fromDecimal(Number(row.amount).toFixed(2)),
       })),
