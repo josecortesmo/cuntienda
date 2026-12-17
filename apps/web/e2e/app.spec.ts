@@ -14,7 +14,8 @@ async function login(page: Page): Promise<void> {
 test.describe('Autenticación y sesión', () => {
   test('login con credenciales válidas', async ({ page }) => {
     await login(page);
-    await expect(page.getByText('API y BD conectadas')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Hola,/ })).toBeVisible();
+    await expect(page.getByText('API y BD conectadas')).toHaveCount(0);
   });
 
   test('la sesión persiste al recargar', async ({ page }) => {

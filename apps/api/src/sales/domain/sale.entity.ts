@@ -73,10 +73,17 @@ export interface SaleListQuery {
   paymentMethod?: PaymentMethodValue;
 }
 
+export interface PaymentTotal {
+  paymentMethod: PaymentMethodValue;
+  count: number;
+  amount: Money;
+}
+
 export interface SaleListResult {
   data: SaleSummary[];
   total: number;
   totalAmount: Money;
+  paymentTotals: PaymentTotal[];
 }
 
 export interface IndicatorPoint {
@@ -107,12 +114,9 @@ export interface IndicatorResult {
   profitAmount: Money;
   top: TopProduct[];
   series: IndicatorPoint[];
-<<<<<<< HEAD
   payments: PaymentBreakdown[];
-=======
   voidedCount: number;
   voidedAmount: Money;
->>>>>>> 8e99896619a7bca249a660040adf71638789efd9
 }
 
 export interface IndicatorQuery {

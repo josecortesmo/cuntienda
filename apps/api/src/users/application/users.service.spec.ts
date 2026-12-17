@@ -38,11 +38,12 @@ describe('UsersService', () => {
     users.create.mockResolvedValueOnce(userEntity({ role: 'CASHIER' }));
 
     const result = await service.create(
-      { email: 'nuevo@cuntienda.local', password: 'password123', fullName: 'Nuevo Usuario' },
+      { email: ' Nuevo@Cuntienda.Local ', password: 'password123', fullName: 'Nuevo Usuario' },
       actor.id,
     );
 
     expect(result.role).toBe('CASHIER');
+    expect(users.findByEmail).toHaveBeenCalledWith('nuevo@cuntienda.local');
     expect(users.create).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'nuevo@cuntienda.local', createdById: actor.id }),
     );

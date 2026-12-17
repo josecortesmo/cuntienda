@@ -10,7 +10,6 @@ import {
   Alert,
   BrandMark,
   Button,
-  HealthBadge,
   ToastProvider,
   useToast,
 } from '../shared/ui';
@@ -231,7 +230,6 @@ function AppInner(): ReactElement {
       <div className="main">
         <header className="topbar">
           <span className="topbar-title">{current.label}</span>
-          <HealthBadge />
         </header>
 
         <main className="content" id="main">

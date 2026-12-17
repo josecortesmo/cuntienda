@@ -81,6 +81,13 @@ describe('PrismaSaleRepository', () => {
     prisma.sale.findMany.mockResolvedValueOnce([
       { ...saleRow(), _count: { items: 1 }, paymentMethod: 'TRANSFER' },
     ]);
+    prisma.sale.groupBy.mockResolvedValueOnce([
+      {
+        paymentMethod: 'TRANSFER',
+        _sum: { total: new Prisma.Decimal('1500.00') },
+        _count: { _all: 1 },
+      },
+    ]);
 
     const result = await repo.list({ page: 1, limit: 20 });
 
@@ -88,6 +95,31 @@ describe('PrismaSaleRepository', () => {
     expect(result.totalAmount.format()).toBe('1500.00');
     expect(result.data[0].paymentMethod).toBe('TRANSFER');
     expect(result.data[0].itemsCount).toBe(1);
+    expect(result.paymentTotals).toHaveLength(1);
+    expect(result.paymentTotals[0].paymentMethod).toBe('TRANSFER');
+    expect(result.paymentTotals[0].count).toBe(1);
+    expect(result.paymentTotals[0].amount.format()).toBe('1500.00');
+    expect(prisma.sale.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ refund: { is: null } }),
+    });
+  });
+
+  it('agrupa totales por forma de pago sin aplicar el filtro de pago', async () => {
+    prisma.sale.count.mockResolvedValueOnce(0);
+    prisma.sale.aggregate.mockResolvedValueOnce({ _sum: { total: null } });
+    prisma.sale.findMany.mockResolvedValueOnce([]);
+    prisma.sale.groupBy.mockResolvedValueOnce([]);
+
+    await repo.list({ page: 1, limit: 20, paymentMethod: 'CARD' });
+
+    expect(prisma.sale.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ paymentMethod: 'CARD', refund: { is: null } }),
+      }),
+    );
+    const groupByArgs = prisma.sale.groupBy.mock.calls[0][0] as { where: Record<string, unknown> };
+    expect(groupByArgs.where.paymentMethod).toBeUndefined();
+    expect(groupByArgs.where.refund).toEqual({ is: null });
   });
 
   it('lista con rango de fechas y usuario', async () => {

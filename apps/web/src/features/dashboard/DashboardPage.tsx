@@ -224,6 +224,21 @@ export function DashboardPage({
             ) : (
               <EmptyState title="Sin ventas en el rango" description="Prueba con otro rango de fechas." />
             )}
+            {indicators && indicators.payments.length > 0 && (
+              <p className="payment-total-row">
+                <span>
+                  Total ventas ({formatNumber(indicators.salesCount)} ticket
+                  {indicators.salesCount === 1 ? '' : 's'})
+                </span>
+                <strong>{formatMoney(indicators.totalAmount)}</strong>
+              </p>
+            )}
+            {indicators && indicators.voidedCount > 0 && (
+              <p className="muted small">
+                Anuladas en el rango: {formatNumber(indicators.voidedCount)} ·{' '}
+                {formatMoney(indicators.voidedAmount)} (no incluidas en las cifras)
+              </p>
+            )}
           </Card>
         </>
       )}

@@ -8,9 +8,12 @@ import type {
   Paginated,
   PaymentMethod,
   Product,
+  RefundDetail,
+  RefundsList,
   Sale,
   SalesList,
   UserItem,
+  VoidSaleResult,
 } from '../types';
 import { getSessionToken } from '../session';
 
@@ -226,5 +229,21 @@ export const api = {
       groupBy?: 'day' | 'month';
       topLimit?: number;
     }): Promise<Indicators> => request<Indicators>(`/api/sales/indicators${toQuery(params)}`),
+
+    voidSale: (id: string, reason?: string): Promise<VoidSaleResult> =>
+      request<VoidSaleResult>(`/api/sales/${id}/void`, {
+        method: 'POST',
+        body: { reason: reason?.trim() || undefined },
+      }),
+  },
+
+  refunds: {
+    list: (params: {
+      page?: number;
+      limit?: number;
+      from?: string;
+      to?: string;
+    }): Promise<RefundsList> => request<RefundsList>(`/api/refunds${toQuery(params)}`),
+    findOne: (id: string): Promise<RefundDetail> => request<RefundDetail>(`/api/refunds/${id}`),
   },
 };

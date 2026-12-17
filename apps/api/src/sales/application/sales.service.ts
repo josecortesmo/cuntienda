@@ -86,6 +86,19 @@ export class SalesService {
       paymentMethod: query.paymentMethod,
     });
 
+    const byPaymentMethod = result.paymentTotals.map((row) => ({
+      paymentMethod: row.paymentMethod,
+      count: row.count,
+      amount: row.amount.format(),
+    }));
+    const allPayments = result.paymentTotals.reduce(
+      (acc, row) => ({
+        count: acc.count + row.count,
+        amount: acc.amount.add(row.amount),
+      }),
+      { count: 0, amount: Money.fromDecimal('0.00') },
+    );
+
     return {
       data: result.data.map((sale) => ({
         id: sale.id,
@@ -98,7 +111,12 @@ export class SalesService {
         voided: sale.voided,
       })),
       meta: { page, limit, total: result.total, totalPages: Math.ceil(result.total / limit) },
-      totals: { count: result.total, amount: result.totalAmount.format() },
+      totals: {
+        count: result.total,
+        amount: result.totalAmount.format(),
+        byPaymentMethod,
+        allPayments: { count: allPayments.count, amount: allPayments.amount.format() },
+      },
     };
   }
 

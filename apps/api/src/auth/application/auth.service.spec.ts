@@ -31,8 +31,9 @@ describe('AuthService', () => {
   it('inicia sesion con credenciales validas', async () => {
     users.findByEmail.mockResolvedValueOnce(userSecret({ passwordHash: await argon2.hash('password123') }));
 
-    const result = await service.login({ email: 'admin@cuntienda.local', password: 'password123' });
+    const result = await service.login({ email: ' Admin@Cuntienda.Local ', password: 'password123' });
 
+    expect(users.findByEmail).toHaveBeenCalledWith('admin@cuntienda.local');
     expect(result.accessToken).toBe('token-de-prueba');
     expect(result.tokenType).toBe('Bearer');
     expect(result.user.email).toBe('admin@cuntienda.local');
