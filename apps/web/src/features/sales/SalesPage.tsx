@@ -22,12 +22,14 @@ import {
   validateSale,
 } from './validation';
 import { PAYMENT_OPTIONS, paymentMethodLabel } from './payment';
+import { countUnits, summarizeSaleProducts } from './summary';
 import type {
   AuthUser,
   Indicators,
   PaymentMethod,
   Product,
   Sale,
+  SaleItem,
   SaleListItem,
   UserItem,
 } from '../../shared/types';
@@ -54,6 +56,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
 
   // --- Historial ---
   const [sales, setSales] = useState<SaleListItem[]>([]);
+  const [saleItems, setSaleItems] = useState<Record<string, SaleItem[]>>({});
   const [salesTotal, setSalesTotal] = useState(0);
   const [salesAmount, setSalesAmount] = useState('0.00');
   const [salesPage, setSalesPage] = useState(1);
@@ -142,7 +145,18 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
           }),
           api.sales.indicators({ groupBy: 'day', topLimit: 5 }),
         ]);
+        const entries = await Promise.all(
+          list.data.map(async (sale): Promise<[string, SaleItem[]]> => {
+            try {
+              const full = await api.sales.findOne(sale.id);
+              return [sale.id, full.items];
+            } catch {
+              return [sale.id, []];
+            }
+          }),
+        );
         if (!active) return;
+        setSaleItems(Object.fromEntries(entries));
         setSales(list.data);
         setSalesTotal(list.totals.count);
         setSalesAmount(list.totals.amount);
@@ -624,8 +638,8 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                     <tr>
                       <th>Fecha</th>
                       <th>Vendedor</th>
+                      <th>Productos</th>
                       <th>Pago</th>
-                      <th className="num">Ítems</th>
                       <th className="num">Total</th>
                       <th className="actions-col">Detalle</th>
                     </tr>
@@ -635,8 +649,17 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                       <tr key={sale.id}>
                         <td>{formatDateTime(sale.createdAt)}</td>
                         <td>{sale.userName}</td>
+                        <td>
+                          <span
+                            className="product-summary"
+                            title={(saleItems[sale.id] ?? [])
+                              .map((item) => `${item.productName} ×${item.quantity}`)
+                              .join(', ')}
+                          >
+                            {summarizeSaleProducts(saleItems[sale.id] ?? [])}
+                          </span>
+                        </td>
                         <td>{paymentMethodLabel(sale.paymentMethod)}</td>
-                        <td className="num">{sale.itemsCount}</td>
                         <td className="num">{formatMoney(sale.total)}</td>
                         <td className="actions-col">
                           <button type="button" className="link-btn" onClick={() => void openDetail(sale.id)}>
@@ -743,23 +766,28 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
           }
         >
           <p className="muted small">
-            {formatDateTime(detail.createdAt)} · {detail.userName ?? '—'} · Pago:{' '}
-            {paymentMethodLabel(detail.paymentMethod)}
+            Venta #{detail.id.slice(0, 8)} · {formatDateTime(detail.createdAt)}
+          </p>
+          <p className="muted small">
+            Vendedor: {detail.userName ?? '—'} · Pago: {paymentMethodLabel(detail.paymentMethod)}
           </p>
           <div className="table-wrap">
             <table className="table table-compact">
               <thead>
                 <tr>
                   <th>Producto</th>
-                  <th className="num">Cant.</th>
-                  <th className="num">Precio</th>
+                  <th className="num">Cantidad</th>
+                  <th className="num">Precio unit.</th>
                   <th className="num">Subtotal</th>
                 </tr>
               </thead>
               <tbody>
                 {detail.items.map((item) => (
                   <tr key={item.id}>
-                    <td>{item.productName}</td>
+                    <td>
+                      <p className="list-title">{item.productName}</p>
+                      <p className="muted small">SKU {item.productSku}</p>
+                    </td>
                     <td className="num">{item.quantity}</td>
                     <td className="num">{formatMoney(item.unitPrice)}</td>
                     <td className="num">{formatMoney(item.subtotal)}</td>
@@ -768,6 +796,10 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
               </tbody>
             </table>
           </div>
+          <p className="muted small">
+            {detail.items.length} producto{detail.items.length === 1 ? '' : 's'} ·{' '}
+            {countUnits(detail.items)} unidad{countUnits(detail.items) === 1 ? '' : 'es'}
+          </p>
           {detail.note && <p className="muted small">Nota: {detail.note}</p>}
           <p className="sale-total">
             <span>Total</span>

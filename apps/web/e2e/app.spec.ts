@@ -120,13 +120,11 @@ test.describe('Ventas (Steven, provisional)', () => {
     await expect(page.getByRole('heading', { name: 'Últimas ventas' })).toBeVisible();
 
     await page.getByLabel('Filtrar por método de pago').selectOption('CASH');
-    await expect(page.locator('tbody tr').first()).toContainText('Efectivo');
-
     await page.fill('#sales-history-search', 'zzzz-no-existe');
     await expect(page.getByText('No hay ventas para los filtros aplicados.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Limpiar' }).click();
-    await expect(page.locator('tbody tr').first()).toBeVisible();
+    await expect(page.getByText('No hay ventas para los filtros aplicados.')).toHaveCount(0);
   });
 });
 

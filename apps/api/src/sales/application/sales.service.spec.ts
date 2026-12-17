@@ -126,8 +126,13 @@ describe('SalesService', () => {
     sales.indicators.mockResolvedValueOnce({
       count: 2,
       totalAmount: Money.fromDecimal('3000.00'),
+<<<<<<< HEAD
       costAmount: Money.fromDecimal('1800.00'),
       profitAmount: Money.fromDecimal('1200.00'),
+=======
+      voidedCount: 1,
+      voidedAmount: Money.fromDecimal('1500.00'),
+>>>>>>> 8e99896619a7bca249a660040adf71638789efd9
       top: [{ productId: saleProduct().id, name: 'Cafe 500 g', quantity: 2, amount: Money.fromDecimal('3000.00') }],
       series: [
         {
@@ -145,10 +150,15 @@ describe('SalesService', () => {
 
     expect(result.salesCount).toBe(2);
     expect(result.averageTicket).toBe('1500.00');
+<<<<<<< HEAD
     expect(result.costAmount).toBe('1800.00');
     expect(result.profitAmount).toBe('1200.00');
     expect(result.marginPercent).toBe(40);
     expect(result.payments[0].method).toBe('CASH');
+=======
+    expect(result.voidedCount).toBe(1);
+    expect(result.voidedAmount).toBe('1500.00');
+>>>>>>> 8e99896619a7bca249a660040adf71638789efd9
     expect(result.topProducts[0].name).toBe('Cafe 500 g');
     expect(result.series[0].amount).toBe('3000.00');
     expect(result.series[0].profit).toBe('1200.00');

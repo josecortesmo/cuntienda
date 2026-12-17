@@ -5,6 +5,7 @@ import type { AuthUser } from '../../src/common/auth.decorators';
 import { Money } from '../../src/common/domain/money';
 import type { ProductEntity, SaleProduct } from '../../src/products/domain/product.entity';
 import type { SaleEntity, SaleSummary } from '../../src/sales/domain/sale.entity';
+import type { RefundEntity, RefundSummaryItem } from '../../src/sales/domain/refund.entity';
 import type { UserEntity, UserWithSecret } from '../../src/users/domain/user.entity';
 
 export const fn = (value?: unknown) => {
@@ -39,6 +40,14 @@ export const createPrisma = () => {
       aggregate: fn({ _sum: { total: null }, _count: 0 }),
     },
     saleItem: { groupBy: fn([]) },
+    refund: {
+      create: fn({}),
+      findUnique: fn(null),
+      findMany: fn([]),
+      count: fn(0),
+      aggregate: fn({ _sum: { total: null }, _count: 0 }),
+      groupBy: fn([]),
+    },
     auditLog: { create: fn({}) },
   };
 
@@ -99,7 +108,7 @@ export const createSaleRepo = (): SaleRepositoryFake => ({
   create: fn(null),
   list: fn({ data: [], total: 0, totalAmount: Money.zero() }),
   findById: fn(null),
-  indicators: fn({ count: 0, totalAmount: Money.zero(), top: [], series: [] }),
+  indicators: fn({ count: 0, totalAmount: Money.zero(), top: [], series: [], voidedCount: 0, voidedAmount: Money.zero() }),
 });
 
 export const createTokenIssuer = () => ({ issue: fn('token-de-prueba') });
@@ -167,6 +176,8 @@ export const saleEntity = (overrides: Partial<SaleEntity> = {}): SaleEntity => (
   note: 'mostrador',
   createdAt: new Date('2026-12-10T00:00:00.000Z'),
   updatedById: null,
+  voided: false,
+  refundCode: null,
   items: [
     {
       id: '44444444-4444-4444-8444-444444444444',
@@ -189,6 +200,59 @@ export const saleSummary = (overrides: Partial<SaleSummary> = {}): SaleSummary =
   paymentMethod: 'TRANSFER',
   itemsCount: 1,
   createdAt: new Date('2026-12-10T00:00:00.000Z'),
+  voided: false,
+  ...overrides,
+});
+
+export const createRefundRepo = () => ({
+  voidSale: fn(null),
+  list: fn({ data: [], total: 0, totalAmount: Money.zero() }),
+  findById: fn(null),
+  indicators: fn({ count: 0, totalAmount: Money.zero(), byPaymentMethod: [], series: [] }),
+});
+
+export type RefundRepositoryFake = ReturnType<typeof createRefundRepo>;
+
+export const refundEntity = (overrides: Partial<RefundEntity> = {}): RefundEntity => ({
+  id: '55555555-5555-4555-8555-555555555555',
+  number: 1,
+  saleId: '33333333-3333-4333-8333-333333333333',
+  userId: actor.id,
+  userName: actor.fullName,
+  voidedById: actor.id,
+  voidedByName: actor.fullName,
+  total: Money.fromDecimal('1500.00'),
+  paymentMethod: 'CASH',
+  note: 'mostrador',
+  reason: 'Cliente devuelve',
+  saleCreatedAt: new Date('2026-12-10T00:00:00.000Z'),
+  createdAt: new Date('2026-12-15T14:30:00.000Z'),
+  items: [
+    {
+      id: '66666666-6666-4666-8666-666666666666',
+      productId: '22222222-2222-4222-8222-222222222222',
+      productSku: 'CAF-001',
+      productName: 'Cafe 500 g',
+      quantity: 1,
+      unitPrice: Money.fromDecimal('1500.00'),
+      subtotal: Money.fromDecimal('1500.00'),
+    },
+  ],
+  ...overrides,
+});
+
+export const refundSummary = (overrides: Partial<RefundSummaryItem> = {}): RefundSummaryItem => ({
+  id: '55555555-5555-4555-8555-555555555555',
+  number: 1,
+  saleId: '33333333-3333-4333-8333-333333333333',
+  userId: actor.id,
+  userName: actor.fullName,
+  voidedByName: actor.fullName,
+  total: Money.fromDecimal('1500.00'),
+  paymentMethod: 'CASH',
+  reason: 'Cliente devuelve',
+  createdAt: new Date('2026-12-15T14:30:00.000Z'),
+  itemsCount: 1,
   ...overrides,
 });
 

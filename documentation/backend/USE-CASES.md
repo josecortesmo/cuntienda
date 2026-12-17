@@ -271,6 +271,28 @@ flowchart LR
 | RF | RF-VEN-02 |
 | Endpoint | `GET /sales/indicators` |
 
+### UC-VEN-05 - Anular venta
+
+| Campo | Valor |
+|-------|-------|
+| Actor | Administrador |
+| Precondicion | Rol ADMIN; venta existente y no anulada |
+| Flujo principal | 1. Envia `POST /sales/:id/void` con motivo opcional. 2. El sistema repone stock, copia la venta en `refunds` con consecutivo y registra auditoria `VOID`. |
+| Alternativos | Venta inexistente 404; ya anulada 409; motivo > 200 400 |
+| RF | Devoluciones |
+| Endpoint | `POST /sales/:id/void` |
+
+### UC-VEN-06 - Consultar devoluciones e indicadores
+
+| Campo | Valor |
+|-------|-------|
+| Actor | Administrador |
+| Precondicion | Rol ADMIN |
+| Flujo principal | 1. Consulta listado (`GET /refunds`), detalle (`GET /refunds/:id`) o indicadores (`GET /refunds/indicators`). 2. El sistema devuelve cantidad, montos, promedio, desglose por metodo de pago y serie. |
+| Alternativos | Devolucion inexistente 404 |
+| RF | Devoluciones |
+| Endpoint | `GET /refunds`, `GET /refunds/:id`, `GET /refunds/indicators` |
+
 ## 4. Trazabilidad
 
 | Caso de uso | RF | Endpoint | Caso de prueba |
@@ -293,6 +315,8 @@ flowchart LR
 | UC-VEN-02 | RF-VEN-02 | `GET /sales` | — |
 | UC-VEN-03 | RF-VEN-01 | `GET /sales/:id` | TC-VEN-03 |
 | UC-VEN-04 | RF-VEN-02 | `GET /sales/indicators` | TC-VEN-05 |
+| UC-VEN-05 | Devoluciones | `POST /sales/:id/void` | TC-VEN-06, TC-VEN-07 |
+| UC-VEN-06 | Devoluciones | `GET /refunds`, `GET /refunds/:id`, `GET /refunds/indicators` | TC-VEN-08, TC-VEN-09 |
 
 ## 5. Reglas transversales
 

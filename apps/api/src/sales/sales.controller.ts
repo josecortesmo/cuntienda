@@ -2,18 +2,32 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
-import { CreateSaleDto, IndicatorsQueryDto, QuerySalesDto } from './sales.dto';
+import { CreateSaleDto, IndicatorsQueryDto, QuerySalesDto, VoidSaleDto } from './sales.dto';
 import { SalesService } from './application/sales.service';
+import { RefundsService } from './application/refunds.service';
 
 @ApiBearerAuth()
 @ApiTags('Sales')
 @Controller('sales')
 export class SalesController {
-  constructor(private readonly sales: SalesService) {}
+  constructor(
+    private readonly sales: SalesService,
+    private readonly refunds: RefundsService,
+  ) {}
 
   @Post()
   create(@Body() dto: CreateSaleDto, @CurrentUser() user: AuthUser) {
     return this.sales.create(dto, user.id);
+  }
+
+  @Post(':id/void')
+  @Roles('ADMIN')
+  voidSale(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VoidSaleDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.refunds.voidSale(id, dto, user.id);
   }
 
   @Get()

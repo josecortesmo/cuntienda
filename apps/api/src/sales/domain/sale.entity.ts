@@ -29,6 +29,8 @@ export interface SaleEntity {
   note: string | null;
   createdAt: Date;
   updatedById: string | null;
+  voided: boolean;
+  refundCode: string | null;
   items: SaleItemEntity[];
 }
 
@@ -40,6 +42,7 @@ export interface SaleSummary {
   paymentMethod: PaymentMethodValue;
   itemsCount: number;
   createdAt: Date;
+  voided: boolean;
 }
 
 export interface NewSaleItem {
@@ -104,7 +107,12 @@ export interface IndicatorResult {
   profitAmount: Money;
   top: TopProduct[];
   series: IndicatorPoint[];
+<<<<<<< HEAD
   payments: PaymentBreakdown[];
+=======
+  voidedCount: number;
+  voidedAmount: Money;
+>>>>>>> 8e99896619a7bca249a660040adf71638789efd9
 }
 
 export interface IndicatorQuery {

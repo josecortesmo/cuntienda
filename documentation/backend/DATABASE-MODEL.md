@@ -11,7 +11,7 @@ Coherente con `functional-requirements.md` y `API-ENDPOINTS.md`.
 
 | Tema | Convención |
 |------|-----------|
-| Tablas | plural, `snake_case`: `users`, `products`, `sales`, `sale_items`, `audit_logs` |
+| Tablas | plural, `snake_case`: `users`, `products`, `sales`, `sale_items`, `refunds`, `refund_items`, `audit_logs` |
 | Columnas | `snake_case`: `password_hash`, `created_at` |
 | PK | `id` UUID |
 | FK | `<entidad>_id`: `user_id`, `product_id` |
@@ -31,6 +31,8 @@ Coherente con `functional-requirements.md` y `API-ENDPOINTS.md`.
 | `Sale` | `sales` | Cabecera de la venta de mostrador |
 | `SaleItem` | `sale_items` | Detalle: producto, cantidad, costo y precio del momento |
 | `AuditLog` | `audit_logs` | Trazabilidad: quién hizo qué y cuándo |
+| `Refund` | `refunds` | Devolucion: copia de la venta anulada con consecutivo propio |
+| `RefundItem` | `refund_items` | Detalle copiado de la venta anulada |
 
 No existe `Customer`: la venta es de mostrador (fuera de alcance).
 
@@ -471,10 +473,21 @@ CREATE INDEX audit_logs_created_at_idx ON audit_logs (created_at);
 | `is_active` en lugar de `DELETE` | Conserva referencias y permite reactivar |
 | `NUMERIC(12,2)` | Evita errores de coma flotante en dinero |
 
+## 11.1 Devoluciones (`refunds` / `refund_items`)
+
+| Tabla | Columnas relevantes |
+|-------|---------------------|
+| `refunds` | `id` UUID PK · `number` INTEGER UNIQUE (secuencia `refund_number_seq`) · `sale_id` UUID UNIQUE FK -> `sales` · `user_id` FK -> `users` (dueno de la venta) · `voided_by_id` FK -> `users` (admin que anula) · `total` NUMERIC(12,2) · `payment_method` · `note` · `reason` · `sale_created_at` · `created_at` |
+| `refund_items` | `id` UUID PK · `refund_id` FK CASCADE · `product_id` FK RESTRICT · `product_sku` · `product_name` · `quantity` · `unit_cost` · `unit_price` · `subtotal` |
+
+- `sale_id` unico garantiza una sola devolucion por venta.
+- El consecutivo `number` lo genera la secuencia `refund_number_seq` creada en la migracion `add_refunds`.
+- `AuditAction` agrega el valor `VOID`.
+
 ## 12. Recomendaciones futuras (no implementadas)
 
 - Endpoint `GET /audit-logs` para consultar la trazabilidad desde la API.
 - Índice `pg_trgm` sobre `products.name` y `users.full_name` si crece la búsqueda.
 - `idempotency_key` única en `sales` para evitar ventas duplicadas por reintentos.
-- Estado de venta (`COMPLETED`, `VOIDED`) si se habilitan anulaciones.
+
 - Particionado de `sales` y `audit_logs` por año si el volumen lo exige.

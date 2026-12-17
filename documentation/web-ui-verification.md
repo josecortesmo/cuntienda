@@ -36,7 +36,7 @@ apps/web/src/
 | Script | Comando | Resultado |
 |---|---|---|
 | `npm run lint` | `eslint .` | **0 errores, 0 warnings** |
-| `npm test` | `vitest run` | **61 pruebas, 9 archivos** |
+| `npm test` | `vitest run` | **66 pruebas, 10 archivos** |
 | `npm run test:coverage` | `vitest run --coverage` | LCOV en `coverage/lcov.info` |
 | `npm run e2e` | `playwright test` | **12 pruebas** (navegador visible) |
 | `npm run build` | `tsc --noEmit && vite build` | PASS |

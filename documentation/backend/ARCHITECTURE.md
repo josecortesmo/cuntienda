@@ -30,6 +30,7 @@ presentation -> application -> domain <- infrastructure
 | auth | `TokenIssuer` | `JwtTokenIssuerAdapter` |
 | products | `ProductRepository` | `PrismaProductRepository` |
 | sales | `SaleRepository` | `PrismaSaleRepository` |
+| sales | `RefundRepository` | `PrismaRefundRepository` |
 | audit | `AuditPort` | `PrismaAuditAdapter` |
 
 ## Errores

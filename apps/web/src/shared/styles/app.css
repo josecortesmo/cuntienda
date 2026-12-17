@@ -830,6 +830,11 @@ select option {
   font-weight: 600;
 }
 
+.product-summary {
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+}
+
 .badge-gold {
   color: var(--gold-2);
   background: var(--gold-soft);
