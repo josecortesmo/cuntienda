@@ -7,6 +7,10 @@ export interface AuthUser {
   role: Role;
 }
 
+export interface AuthProfile extends AuthUser {
+  isActive: boolean;
+}
+
 export interface LoginResponse {
   accessToken: string;
   tokenType: string;

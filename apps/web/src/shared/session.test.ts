@@ -65,6 +65,19 @@ describe('sesión persistente', () => {
     expect(session.getSessionToken()).toBeNull();
   });
 
+  it('no reactiva una sesión vencida al detectar actividad', async () => {
+    const session = await loadSession();
+    session.saveSession('jwt-1');
+    vi.setSystemTime(START + 61 * MINUTE);
+
+    expect(session.isIdleExpired()).toBe(true);
+    session.touchSession();
+
+    expect(localStorage.getItem('cuntienda.session.token')).toBeNull();
+    expect(localStorage.getItem('cuntienda.session.lastActivity')).toBeNull();
+    expect(session.getSessionToken()).toBeNull();
+  });
+
   it('la actividad reinicia el contador de inactividad', async () => {
     const session = await loadSession();
     session.saveSession('jwt-1');
@@ -79,5 +92,42 @@ describe('sesión persistente', () => {
     vi.setSystemTime(START + 111 * MINUTE);
     const expired = await loadSession();
     expect(expired.getSessionToken()).toBeNull();
+  });
+
+  it.each([null, 'fecha-invalida'])('descarta actividad ausente o corrupta (%s)', async (raw) => {
+    const session = await loadSession();
+    session.saveSession('jwt-1');
+    const key = 'cuntienda.session.lastActivity';
+    if (raw === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, raw);
+    expect(session.getSessionToken()).toBeNull();
+    expect(localStorage.getItem('cuntienda.session.token')).toBeNull();
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('limita las escrituras sin perder la actividad al cumplir 30 segundos', async () => {
+    const session = await loadSession();
+    session.saveSession('jwt-1');
+    const key = 'cuntienda.session.lastActivity';
+    vi.setSystemTime(START + 29_999);
+    session.touchSession();
+    expect(localStorage.getItem(key)).toBe(String(START));
+    vi.setSystemTime(START + 30_000);
+    session.touchSession();
+    expect(localStorage.getItem(key)).toBe(String(START + 30_000));
+  });
+
+  it('una pestaña anterior no adopta, renueva ni elimina la cuenta nueva', async () => {
+    const a = await loadSession();
+    a.saveSession('jwt-a');
+    const b = await loadSession();
+    b.saveSession('jwt-b');
+    vi.setSystemTime(START + MINUTE);
+    expect(a.getSessionToken()).toBeNull();
+    a.touchSession();
+    a.clearSession();
+    expect(localStorage.getItem('cuntienda.session.lastActivity')).toBe(String(START));
+    expect(b.getSessionToken()).toBe('jwt-b');
+    expect(a.restoreSessionToken()).toBe('jwt-b');
   });
 });

@@ -63,9 +63,20 @@ export function BrandMark({ compact = false }: { compact?: boolean }): ReactElem
         />
       </svg>
       {!compact && (
-        <span className="logo-type">
+        <span
+          className={
+            branding.optionalBrand.enabled
+              ? 'logo-type logo-type--co-branded'
+              : 'logo-type'
+          }
+        >
           {branding.wordmark}
           <span className="logo-dot">.</span>
+          {branding.optionalBrand.enabled && (
+            <span className="logo-optional-brand">
+              {branding.optionalBrand.name}
+            </span>
+          )}
         </span>
       )}
     </span>

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 import type {
-  AuthUser,
+  AuthProfile,
   Health,
   Indicators,
   LoginResponse,
@@ -15,11 +15,11 @@ import type {
   UserItem,
   VoidSaleResult,
 } from '../types';
-import { getSessionToken } from '../session';
+import { getSessionToken, sessionChanged } from '../session';
 
 /**
  * Cliente HTTP de CUNTienda.
- * Sesión JWT en memoria (MVP): al recargar o cerrar, se vuelve a iniciar sesión.
+ * Sesión JWT persistente, administrada por el módulo de sesiones.
  */
 export class ApiError extends Error {
   readonly status: number;
@@ -57,6 +57,9 @@ function toQuery(params: Record<string, string | number | boolean | undefined>):
 async function request<T>(path: `/api/${string}`, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (options.auth !== false && sessionChanged()) {
+    throw new ApiError(0, 'La sesión cambió en otra pestaña. Vuelve a intentar.');
+  }
   const token = options.auth === false ? null : getSessionToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -82,7 +85,14 @@ async function request<T>(path: `/api/${string}`, options: RequestOptions = {}):
     window.clearTimeout(timer);
   }
 
-  if (response.status === 401 && path !== '/api/auth/login') {
+  // Solo una respuesta correspondiente a la sesion vigente
+  // puede provocar su cierre.
+  if (
+    response.status === 401 &&
+    options.auth !== false &&
+    token !== null &&
+    getSessionToken() === token
+  ) {
     window.dispatchEvent(new Event('cuntienda:unauthorized'));
   }
 
@@ -122,7 +132,7 @@ export const api = {
         body: { email, password },
         auth: false,
       }),
-    me: (): Promise<AuthUser> => request<AuthUser>('/api/auth/me'),
+    me: (): Promise<AuthProfile> => request<AuthProfile>('/api/auth/me'),
     changePassword: (currentPassword: string, newPassword: string): Promise<void> =>
       request<void>('/api/auth/password', {
         method: 'PATCH',
