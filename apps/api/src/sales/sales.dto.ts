@@ -69,6 +69,15 @@ export class QuerySalesDto {
   @IsOptional()
   @IsUUID()
   userId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  search?: string;
+
+  @IsOptional()
+  @IsIn(PAYMENT_METHODS)
+  paymentMethod?: PaymentMethodValue;
 }
 
 export class IndicatorsQueryDto {

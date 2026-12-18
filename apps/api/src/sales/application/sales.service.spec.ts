@@ -100,11 +100,23 @@ describe('SalesService', () => {
       data: [saleSummary()],
       total: 1,
       totalAmount: Money.fromDecimal('1500.00'),
+      paymentTotals: [
+        { paymentMethod: 'CASH', count: 1, amount: Money.fromDecimal('500.00') },
+        { paymentMethod: 'TRANSFER', count: 1, amount: Money.fromDecimal('1000.00') },
+      ],
     });
 
     const result = await service.list({ page: 1, limit: 20 });
 
-    expect(result.totals).toEqual({ count: 1, amount: '1500.00' });
+    expect(result.totals).toEqual({
+      count: 1,
+      amount: '1500.00',
+      byPaymentMethod: [
+        { paymentMethod: 'CASH', count: 1, amount: '500.00' },
+        { paymentMethod: 'TRANSFER', count: 1, amount: '1000.00' },
+      ],
+      allPayments: { count: 2, amount: '1500.00' },
+    });
     expect(result.data[0]).toEqual(
       expect.objectContaining({ total: '1500.00', paymentMethod: 'TRANSFER', itemsCount: 1 }),
     );
@@ -126,19 +138,35 @@ describe('SalesService', () => {
     sales.indicators.mockResolvedValueOnce({
       count: 2,
       totalAmount: Money.fromDecimal('3000.00'),
+      costAmount: Money.fromDecimal('1800.00'),
+      profitAmount: Money.fromDecimal('1200.00'),
       voidedCount: 1,
       voidedAmount: Money.fromDecimal('1500.00'),
       top: [{ productId: saleProduct().id, name: 'Cafe 500 g', quantity: 2, amount: Money.fromDecimal('3000.00') }],
-      series: [{ date: '2026-12-10', count: 2, amount: Money.fromDecimal('3000.00') }],
+      series: [
+        {
+          date: '2026-12-10',
+          count: 2,
+          amount: Money.fromDecimal('3000.00'),
+          cost: Money.fromDecimal('1800.00'),
+          profit: Money.fromDecimal('1200.00'),
+        },
+      ],
+      payments: [{ method: 'CASH', count: 2, amount: Money.fromDecimal('3000.00') }],
     });
 
     const result = await service.indicators({ groupBy: 'day', topLimit: 5 });
 
     expect(result.salesCount).toBe(2);
     expect(result.averageTicket).toBe('1500.00');
+    expect(result.costAmount).toBe('1800.00');
+    expect(result.profitAmount).toBe('1200.00');
+    expect(result.marginPercent).toBe(40);
+    expect(result.payments[0].method).toBe('CASH');
     expect(result.voidedCount).toBe(1);
     expect(result.voidedAmount).toBe('1500.00');
     expect(result.topProducts[0].name).toBe('Cafe 500 g');
     expect(result.series[0].amount).toBe('3000.00');
+    expect(result.series[0].profit).toBe('1200.00');
   });
 });

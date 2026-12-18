@@ -23,7 +23,14 @@ export const createPrisma = () => {
       if (Array.isArray(arg)) return Promise.all(arg as Array<Promise<unknown>>);
       return (arg as (tx: unknown) => Promise<unknown>)(mock);
     }),
-    user: { findUnique: fn(null), findMany: fn([]), count: fn(0), create: fn({}), update: fn({}) },
+    user: {
+      findUnique: fn(null),
+      findFirst: fn(null),
+      findMany: fn([]),
+      count: fn(0),
+      create: fn({}),
+      update: fn({}),
+    },
     product: {
       findUnique: fn(null),
       findMany: fn([]),
@@ -38,6 +45,7 @@ export const createPrisma = () => {
       findMany: fn([]),
       count: fn(0),
       aggregate: fn({ _sum: { total: null }, _count: 0 }),
+      groupBy: fn([]),
     },
     saleItem: { groupBy: fn([]) },
     refund: {

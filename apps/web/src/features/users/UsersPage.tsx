@@ -12,6 +12,7 @@ import {
   PasswordField,
   SearchField,
   Select,
+  StatCard,
   StatusBadge,
   TextField,
   useToast,
@@ -40,6 +41,17 @@ type Errors = Partial<Record<'fullName' | 'email' | 'password', string>>;
 
 const emptyCreate: CreateForm = { fullName: '', email: '', password: '', role: 'CASHIER' };
 
+type Summary = { total: number; active: number; admins: number; cashiers: number };
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
 export function UsersPage({ user }: { user: AuthUser }): ReactElement {
   const notify = useToast();
 
@@ -53,6 +65,7 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [summary, setSummary] = useState<Summary | null>(null);
 
   const [creating, setCreating] = useState(false);
   const [createForm, setCreateForm] = useState<CreateForm>(emptyCreate);
@@ -107,18 +120,47 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
     };
   }, [page, appliedSearch, roleFilter, reloadKey]);
 
+  useEffect(() => {
+    let active = true;
+
+    api.users
+      .list({ limit: 100 })
+      .then((result) => {
+        if (!active) return;
+        const all = result.data;
+        setSummary({
+          total: result.meta.total,
+          active: all.filter((item) => item.isActive).length,
+          admins: all.filter((item) => item.role === 'ADMIN').length,
+          cashiers: all.filter((item) => item.role === 'CASHIER').length,
+        });
+      })
+      .catch(() => {
+        if (active) setSummary(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
   const columns = useMemo<Array<DataColumn<UserItem>>>(() => [
     {
-      key: 'fullName',
-      header: 'Nombre',
+      key: 'user',
+      header: 'Usuario',
       render: (row) => (
-        <>
-          {row.fullName}
-          {row.id === user.id && <> <StatusBadge tone="soft">tú</StatusBadge></>}
-        </>
+        <div className="user-cell">
+          <span className="avatar" aria-hidden="true">{initials(row.fullName)}</span>
+          <div className="user-cell-meta">
+            <p className="user-name">
+              {row.fullName}
+              {row.id === user.id && <> <StatusBadge tone="soft">tú</StatusBadge></>}
+            </p>
+            <p className="muted small">{row.email}</p>
+          </div>
+        </div>
       ),
     },
-    { key: 'email', header: 'Correo', render: (row) => <span className="mono">{row.email}</span> },
     {
       key: 'role',
       header: 'Rol',
@@ -253,6 +295,17 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
         description={`${formatNumber(total)} cuenta${total === 1 ? '' : 's'} del sistema.`}
         actions={<Button onClick={openCreate}>Nuevo usuario</Button>}
       />
+
+      <section className="kpis" aria-label="Resumen de usuarios">
+        <StatCard label="Cuentas" value={summary ? formatNumber(summary.total) : '—'} />
+        <StatCard label="Activas" value={summary ? formatNumber(summary.active) : '—'} tone="ok" />
+        <StatCard
+          label="Administradores"
+          value={summary ? formatNumber(summary.admins) : '—'}
+          tone="gold"
+        />
+        <StatCard label="Cajeros" value={summary ? formatNumber(summary.cashiers) : '—'} />
+      </section>
 
       <FilterBar>
         <SearchField
@@ -465,7 +518,12 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
       {deleting && (
         <ConfirmDialog
           title="Desactivar usuario"
-          message={<>¿Desactivar a <strong>{deleting.fullName}</strong>? No podrá iniciar sesión hasta que lo reactives.</>}
+          message={
+            <p>
+              ¿Desactivar a <strong>{deleting.fullName}</strong>? No podrá iniciar sesión hasta que
+              lo reactives.
+            </p>
+          }
           confirmLabel="Desactivar"
           loading={busy}
           onConfirm={() => void confirmDeactivate()}

@@ -64,7 +64,7 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
-  const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all');
+  const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('active');
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +78,8 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
 
   const [deleting, setDeleting] = useState<Product | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
+  const [reactivating, setReactivating] = useState<Product | null>(null);
+  const [reactivatingBusy, setReactivatingBusy] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -129,8 +131,11 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
       key: 'stock',
       header: 'Stock',
       align: 'right',
-      render: (row) =>
-        row.lowStock ? <StatusBadge tone="warn">{row.stock}</StatusBadge> : <span>{row.stock}</span>,
+      render: (row) => {
+        if (row.stock === 0) return <StatusBadge tone="bad">0 · Agotado</StatusBadge>;
+        if (row.lowStock) return <StatusBadge tone="warn">{row.stock}</StatusBadge>;
+        return <span>{row.stock}</span>;
+      },
     },
     { key: 'minStock', header: 'Mín.', align: 'right', render: (row) => row.minStock },
     {
@@ -248,6 +253,21 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
     }
   }
 
+  async function confirmReactivate(): Promise<void> {
+    if (!reactivating) return;
+    setReactivatingBusy(true);
+    try {
+      await api.products.update(reactivating.id, { isActive: true });
+      notify('success', 'Producto reactivado.');
+      setReactivating(null);
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      notify('error', err instanceof ApiError ? err.message : 'No se pudo reactivar');
+    } finally {
+      setReactivatingBusy(false);
+    }
+  }
+
   return (
     <div className="page">
       <PageHeader
@@ -311,9 +331,13 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
           actions={canManage ? (row) => (
             <>
               <button type="button" className="link-btn" onClick={() => openEdit(row)}>Editar</button>
-              {row.isActive && (
+              {row.isActive ? (
                 <button type="button" className="link-btn danger" onClick={() => setDeleting(row)}>
                   Desactivar
+                </button>
+              ) : (
+                <button type="button" className="link-btn" onClick={() => setReactivating(row)}>
+                  Reactivar
                 </button>
               )}
             </>
@@ -404,11 +428,33 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
       {deleting && (
         <ConfirmDialog
           title="Desactivar producto"
-          message={<>¿Desactivar <strong>{deleting.name}</strong>? Dejará de estar disponible para nuevas ventas, pero su historial se conserva.</>}
+          message={
+            <p>
+              ¿Desactivar <strong>{deleting.name}</strong>? Dejará de estar disponible para nuevas
+              ventas, pero su historial se conserva.
+            </p>
+          }
           confirmLabel="Desactivar"
           loading={deletingBusy}
           onConfirm={() => void confirmDeactivate()}
           onClose={() => setDeleting(null)}
+        />
+      )}
+
+      {reactivating && (
+        <ConfirmDialog
+          title="Reactivar producto"
+          message={
+            <p>
+              ¿Reactivar <strong>{reactivating.name}</strong>? Volverá a estar disponible para
+              nuevas ventas.
+            </p>
+          }
+          confirmLabel="Reactivar"
+          confirmVariant="primary"
+          loading={reactivatingBusy}
+          onConfirm={() => void confirmReactivate()}
+          onClose={() => setReactivating(null)}
         />
       )}
     </div>

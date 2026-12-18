@@ -81,7 +81,7 @@ export function LoginPage({ onLogin }: { onLogin: (result: LoginResponse) => voi
           </Button>
 
           <p className="muted small">
-            La sesión se cierra al recargar o cerrar la aplicación.
+            La sesión se mantiene hasta que cierres sesión o pase 1 hora sin actividad.
           </p>
         </form>
 

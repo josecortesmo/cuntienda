@@ -25,16 +25,18 @@ describe('PrismaUserRepository', () => {
     repo = new PrismaUserRepository(asPrisma(prisma));
   });
 
-  it('busca por email incluyendo el hash', async () => {
-    prisma.user.findUnique.mockResolvedValueOnce(row());
-    const user = await repo.findByEmail('admin@cuntienda.local');
+  it('busca por email sin distinguir mayúsculas e incluyendo el hash', async () => {
+    prisma.user.findFirst.mockResolvedValueOnce(row({ email: 'Eli11jimenez11@gmail.com' }));
+    const user = await repo.findByEmail('  eli11jimenez11@gmail.com ');
 
     expect(user?.passwordHash).toBe('hash');
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { email: 'admin@cuntienda.local' } });
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({
+      where: { email: { equals: 'eli11jimenez11@gmail.com', mode: 'insensitive' } },
+    });
   });
 
   it('devuelve null cuando el email no existe', async () => {
-    prisma.user.findUnique.mockResolvedValueOnce(null);
+    prisma.user.findFirst.mockResolvedValueOnce(null);
     await expect(repo.findByEmail('nadie@x.co')).resolves.toBeNull();
   });
 

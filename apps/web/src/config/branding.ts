@@ -10,7 +10,7 @@ export const branding = {
   tagline: 'Gestión clara para tu tienda rápida',
   description:
     'Productos, inventario, ventas y usuarios en una sola interfaz. Rápida en mostrador, clara para decidir.',
-  themeColor: '#050506',
+  themeColor: '#070503',
   optionalBrand: {
     enabled: false,
     name: 'La Granja',

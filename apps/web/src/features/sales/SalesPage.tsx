@@ -2,10 +2,15 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { ApiError, api } from '../../shared/api/client';
 import {
   Alert,
+  Button,
   ConfirmDialog,
   Dialog,
   EmptyState,
+  FilterBar,
+  SearchField,
+  Select,
   Spinner,
+  StatusBadge,
   useToast,
 } from '../../shared/ui';
 import { formatDateTime, formatMoney, formatNumber } from '../../shared/lib';
@@ -17,21 +22,38 @@ import {
   MAX_QUANTITY,
   validateSale,
 } from './validation';
-import type { AuthUser, Indicators, Product, Sale, SaleListItem } from '../../shared/types';
+import { PAYMENT_OPTIONS, paymentMethodLabel } from './payment';
+import { countUnits, summarizeSaleProducts } from './summary';
+import type {
+  AuthUser,
+  Indicators,
+  PaymentMethod,
+  PaymentTotal,
+  Product,
+  RefundListItem,
+  Sale,
+  SaleItem,
+  SaleListItem,
+  UserItem,
+} from '../../shared/types';
+
+const VOID_REASON_MAX = 200;
 
 type CartLine = { product: Product; quantity: number };
 
 export function SalesPage({ user }: { user: AuthUser }): ReactElement {
   const notify = useToast();
   const isAdmin = user.role === 'ADMIN';
-  const [tab, setTab] = useState<'new' | 'history'>('new');
+  const [tab, setTab] = useState<'new' | 'history' | 'refunds'>('new');
 
   // --- Nueva venta ---
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<Product[]>([]);
   const [searching, setSearching] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [quantityDraft, setQuantityDraft] = useState<{ productId: string; value: string } | null>(null);
   const [note, setNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [saleError, setSaleError] = useState<string | null>(null);
@@ -39,14 +61,43 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
 
   // --- Historial ---
   const [sales, setSales] = useState<SaleListItem[]>([]);
+  const [saleItems, setSaleItems] = useState<Record<string, SaleItem[]>>({});
   const [salesTotal, setSalesTotal] = useState(0);
   const [salesAmount, setSalesAmount] = useState('0.00');
+  const [paymentTotals, setPaymentTotals] = useState<PaymentTotal[]>([]);
+  const [allPayments, setAllPayments] = useState<{ count: number; amount: string }>({
+    count: 0,
+    amount: '0.00',
+  });
   const [salesPage, setSalesPage] = useState(1);
   const [salesPages, setSalesPages] = useState(1);
   const [indicators, setIndicators] = useState<Indicators | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historySearch, setHistorySearch] = useState('');
+  const [appliedHistorySearch, setAppliedHistorySearch] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentMethod>('all');
+  const [sellerFilter, setSellerFilter] = useState<string>('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [sellers, setSellers] = useState<UserItem[]>([]);
   const [detail, setDetail] = useState<Sale | null>(null);
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
+  const [voiding, setVoiding] = useState<SaleListItem | null>(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [voidBusy, setVoidBusy] = useState(false);
+  const [voidError, setVoidError] = useState<string | null>(null);
+
+  const [refunds, setRefunds] = useState<RefundListItem[]>([]);
+  const [refundItems, setRefundItems] = useState<Record<string, SaleItem[]>>({});
+  const [refundsPage, setRefundsPage] = useState(1);
+  const [refundsPages, setRefundsPages] = useState(1);
+  const [refundsTotals, setRefundsTotals] = useState<{ count: number; amount: string }>({
+    count: 0,
+    amount: '0.00',
+  });
+  const [refundsLoading, setRefundsLoading] = useState(false);
+  const [refundsError, setRefundsError] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
@@ -73,6 +124,32 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
   }, [search, tab]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAppliedHistorySearch(historySearch.trim());
+      setSalesPage(1);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [historySearch]);
+
+  useEffect(() => {
+    if (tab !== 'history' || !isAdmin) return;
+    let active = true;
+
+    api.users
+      .list({ limit: 100 })
+      .then((result) => {
+        if (active) setSellers(result.data);
+      })
+      .catch(() => {
+        if (active) setSellers([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [tab, isAdmin]);
+
+  useEffect(() => {
     if (tab !== 'history' || !isAdmin) return;
     let active = true;
 
@@ -80,14 +157,37 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
       setHistoryLoading(true);
       setHistoryError(null);
       try {
+        const from = fromDate ? new Date(`${fromDate}T00:00:00`).toISOString() : undefined;
+        const to = toDate ? new Date(`${toDate}T23:59:59.999`).toISOString() : undefined;
         const [list, stats] = await Promise.all([
-          api.sales.list({ page: salesPage, limit: 10 }),
+          api.sales.list({
+            page: salesPage,
+            limit: 10,
+            search: appliedHistorySearch || undefined,
+            paymentMethod: paymentFilter === 'all' ? undefined : paymentFilter,
+            userId: sellerFilter === 'all' ? undefined : sellerFilter,
+            from,
+            to,
+          }),
           api.sales.indicators({ groupBy: 'day', topLimit: 5 }),
         ]);
+        const entries = await Promise.all(
+          list.data.map(async (sale): Promise<[string, SaleItem[]]> => {
+            try {
+              const full = await api.sales.findOne(sale.id);
+              return [sale.id, full.items];
+            } catch {
+              return [sale.id, []];
+            }
+          }),
+        );
         if (!active) return;
+        setSaleItems(Object.fromEntries(entries));
         setSales(list.data);
         setSalesTotal(list.totals.count);
         setSalesAmount(list.totals.amount);
+        setPaymentTotals(list.totals.byPaymentMethod);
+        setAllPayments(list.totals.allPayments);
         setSalesPages(list.meta.totalPages || 1);
         setIndicators(stats);
       } catch (err) {
@@ -101,9 +201,47 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
     return () => {
       active = false;
     };
-  }, [tab, isAdmin, salesPage]);
+  }, [tab, isAdmin, salesPage, appliedHistorySearch, paymentFilter, sellerFilter, fromDate, toDate, historyReloadKey]);
+
+  useEffect(() => {
+    if (tab !== 'refunds' || !isAdmin) return;
+    let active = true;
+
+    async function load(): Promise<void> {
+      setRefundsLoading(true);
+      setRefundsError(null);
+      try {
+        const result = await api.refunds.list({ page: refundsPage, limit: 10 });
+        const entries = await Promise.all(
+          result.data.map(async (refund): Promise<[string, SaleItem[]]> => {
+            try {
+              const full = await api.refunds.findOne(refund.id);
+              return [refund.id, full.items];
+            } catch {
+              return [refund.id, []];
+            }
+          }),
+        );
+        if (!active) return;
+        setRefundItems(Object.fromEntries(entries));
+        setRefunds(result.data);
+        setRefundsPages(result.meta.totalPages || 1);
+        setRefundsTotals(result.totals);
+      } catch (err) {
+        if (active) setRefundsError(err instanceof ApiError ? err.message : 'No se pudieron cargar las devoluciones');
+      } finally {
+        if (active) setRefundsLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [tab, isAdmin, refundsPage, historyReloadKey]);
 
   function addToCart(product: Product): void {
+    setSaleError(null);
     if (product.stock <= 0) {
       notify('error', 'Ese producto no tiene stock disponible.');
       return;
@@ -129,6 +267,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
   }
 
   function setQuantity(productId: string, quantity: number): void {
+    setSaleError(null);
     setCart((lines) =>
       lines
         .map((line) =>
@@ -138,6 +277,31 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
         )
         .filter((line) => line.quantity > 0),
     );
+  }
+
+  function removeLine(productId: string): void {
+    setSaleError(null);
+    setCart((lines) => lines.filter((line) => line.product.id !== productId));
+    setQuantityDraft((draft) => (draft?.productId === productId ? null : draft));
+  }
+
+  function commitQuantity(productId: string): void {
+    if (!quantityDraft || quantityDraft.productId !== productId) return;
+    const parsed = Number(quantityDraft.value);
+    setQuantityDraft(null);
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    setQuantity(productId, parsed);
+  }
+
+  function stepQuantity(productId: string, delta: number): void {
+    const line = cart.find((item) => item.product.id === productId);
+    if (!line) return;
+    const base =
+      quantityDraft?.productId === productId
+        ? Number(quantityDraft.value) || line.quantity
+        : line.quantity;
+    setQuantityDraft(null);
+    setQuantity(productId, base + delta);
   }
 
   const total = cart.reduce((sum, line) => sum + Number(line.product.price) * line.quantity, 0);
@@ -165,11 +329,13 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
       await api.sales.create({
         items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
         note: normalizeWhitespace(note) || undefined,
+        paymentMethod,
       });
       notify('success', 'Venta registrada.');
       setConfirming(false);
       setCart([]);
       setNote('');
+      setPaymentMethod('CASH');
       setSearch('');
       setSubmitAttempted(false);
       if (isAdmin) {
@@ -192,6 +358,28 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
       notify('error', err instanceof ApiError ? err.message : 'No se pudo abrir la venta');
     } finally {
       setDetailLoading(false);
+    }
+  }
+
+  function openVoid(sale: SaleListItem): void {
+    setVoidReason('');
+    setVoidError(null);
+    setVoiding(sale);
+  }
+
+  async function confirmVoid(): Promise<void> {
+    if (!voiding) return;
+    setVoidBusy(true);
+    setVoidError(null);
+    try {
+      const result = await api.sales.voidSale(voiding.id, voidReason);
+      notify('success', `Venta anulada (${result.code}).`);
+      setVoiding(null);
+      setHistoryReloadKey((key) => key + 1);
+    } catch (err) {
+      setVoidError(err instanceof ApiError ? err.message : 'No se pudo anular la venta');
+    } finally {
+      setVoidBusy(false);
     }
   }
 
@@ -225,6 +413,17 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                 Historial
               </button>
             )}
+            {isAdmin && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'refunds'}
+                className={tab === 'refunds' ? 'tab is-active' : 'tab'}
+                onClick={() => setTab('refunds')}
+              >
+                Devoluciones
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -250,13 +449,20 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
             {results.length === 0 ? (
               <EmptyState title="Sin resultados" description="Prueba con otro nombre o SKU." />
             ) : (
-              <ul className="list">
+              <ul className="list list-scroll">
                 {results.map((product) => (
                   <li className="list-row" key={product.id}>
                     <div>
                       <p className="list-title">{product.name}</p>
-                      <p className="muted small">
-                        {product.sku} · stock {product.stock}
+                      <p className="small">
+                        <span className="muted">{product.sku} · </span>
+                        {product.stock === 0 ? (
+                          <span className="stock-out">stock 0 · Agotado</span>
+                        ) : product.lowStock ? (
+                          <span className="stock-low">stock {product.stock} · Bajo</span>
+                        ) : (
+                          <span className="muted">stock {product.stock}</span>
+                        )}
                       </p>
                     </div>
                     <div className="row-inline">
@@ -285,7 +491,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
             {cart.length === 0 ? (
               <EmptyState title="Carrito vacío" description="Agrega productos desde la izquierda." />
             ) : (
-              <ul className="list">
+              <ul className="list list-scroll">
                 {cart.map((line) => (
                   <li className="list-row" key={line.product.id}>
                     <div>
@@ -303,24 +509,46 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                       <div className="stepper">
                         <button
                           type="button"
-                          onClick={() => setQuantity(line.product.id, line.quantity - 1)}
+                          onClick={() => stepQuantity(line.product.id, -1)}
                           aria-label={`Quitar una unidad de ${line.product.name}`}
                         >
                           −
                         </button>
                         <input
-                          type="number"
-                          min={1}
-                          max={MAX_QUANTITY}
-                          value={line.quantity}
-                          onChange={(event) =>
-                            setQuantity(line.product.id, Number(event.target.value) || 1)
+                          type="text"
+                          inputMode="numeric"
+                          value={
+                            quantityDraft?.productId === line.product.id
+                              ? quantityDraft.value
+                              : String(line.quantity)
                           }
+                          onFocus={() =>
+                            setQuantityDraft({
+                              productId: line.product.id,
+                              value: String(line.quantity),
+                            })
+                          }
+                          onChange={(event) =>
+                            setQuantityDraft({
+                              productId: line.product.id,
+                              value: event.target.value.replace(/\D/g, '').slice(0, 3),
+                            })
+                          }
+                          onBlur={() => commitQuantity(line.product.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                              event.currentTarget.blur();
+                            }
+                            if (event.key === 'Escape') {
+                              setQuantityDraft(null);
+                            }
+                          }}
                           aria-label={`Cantidad de ${line.product.name}`}
                         />
                         <button
                           type="button"
-                          onClick={() => setQuantity(line.product.id, line.quantity + 1)}
+                          onClick={() => stepQuantity(line.product.id, 1)}
                           disabled={line.quantity >= Math.min(MAX_QUANTITY, line.product.stock)}
                           aria-label={`Agregar una unidad de ${line.product.name}`}
                         >
@@ -328,11 +556,29 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                         </button>
                       </div>
                       <strong className="mono">{formatMoney(Number(line.product.price) * line.quantity)}</strong>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => removeLine(line.product.id)}
+                        aria-label={`Quitar ${line.product.name} de la venta`}
+                        title="Quitar de la venta"
+                      >
+                        ✕
+                      </button>
                     </div>
                   </li>
                 ))}
               </ul>
             )}
+
+            <Select
+              id="sale-payment"
+              label="Método de pago"
+              value={paymentMethod}
+              onChange={setPaymentMethod}
+              options={PAYMENT_OPTIONS}
+              required
+            />
 
             <label className="field">
               <span>Nota (opcional)</span>
@@ -379,9 +625,119 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
             </article>
             <article className="kpi">
               <p className="kpi-label">Ticket promedio</p>
-              <p className="kpi-value">{indicators ? formatMoney(indicators.averageTicket) : '—'}</p>
+              <p className="kpi-value">
+                {salesTotal > 0 ? formatMoney(Number(salesAmount) / salesTotal) : formatMoney(0)}
+              </p>
             </article>
           </section>
+
+          <section className="card payment-summary" aria-label="Totales por forma de pago">
+            <header className="card-head">
+              <h2>Totales por forma de pago</h2>
+              <span className="muted small">Sin importar el medio de pago</span>
+            </header>
+            <div className="payment-grid">
+              {PAYMENT_OPTIONS.map((option) => {
+                const row = paymentTotals.find((item) => item.paymentMethod === option.value);
+                const count = row?.count ?? 0;
+                return (
+                  <article className="payment-item" key={option.value}>
+                    <p className="detail-label">{option.label}</p>
+                    <p className="payment-amount">{formatMoney(row?.amount ?? '0.00')}</p>
+                    <p className="muted small">
+                      {formatNumber(count)} venta{count === 1 ? '' : 's'}
+                    </p>
+                  </article>
+                );
+              })}
+              <article className="payment-item payment-total">
+                <p className="detail-label">Total ventas</p>
+                <p className="payment-amount">{formatMoney(allPayments.amount)}</p>
+                <p className="muted small">
+                  {formatNumber(allPayments.count)} venta{allPayments.count === 1 ? '' : 's'}
+                </p>
+              </article>
+            </div>
+          </section>
+
+          <FilterBar>
+            <SearchField
+              id="sales-history-search"
+              label="Buscar en ventas"
+              value={historySearch}
+              onChange={setHistorySearch}
+              placeholder="Producto, SKU o vendedor…"
+            />
+            <label className="checkbox">
+              <span className="sr-only">Método de pago</span>
+              <select
+                aria-label="Filtrar por método de pago"
+                value={paymentFilter}
+                onChange={(event) => {
+                  setPaymentFilter(event.target.value as 'all' | PaymentMethod);
+                  setSalesPage(1);
+                }}
+              >
+                <option value="all">Todos los pagos</option>
+                {PAYMENT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="checkbox">
+              <span className="sr-only">Vendedor</span>
+              <select
+                aria-label="Filtrar por vendedor"
+                value={sellerFilter}
+                onChange={(event) => {
+                  setSellerFilter(event.target.value);
+                  setSalesPage(1);
+                }}
+              >
+                <option value="all">Todos los vendedores</option>
+                {sellers.map((seller) => (
+                  <option key={seller.id} value={seller.id}>{seller.fullName}</option>
+                ))}
+              </select>
+            </label>
+            <label className="filter-date">
+              <span>Desde</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(event) => {
+                  setFromDate(event.target.value);
+                  setSalesPage(1);
+                }}
+              />
+            </label>
+            <label className="filter-date">
+              <span>Hasta</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(event) => {
+                  setToDate(event.target.value);
+                  setSalesPage(1);
+                }}
+              />
+            </label>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setHistorySearch('');
+                setAppliedHistorySearch('');
+                setPaymentFilter('all');
+                setSellerFilter('all');
+                setFromDate('');
+                setToDate('');
+                setSalesPage(1);
+              }}
+            >
+              Limpiar
+            </Button>
+          </FilterBar>
 
           <section className="card">
             <header className="card-head">
@@ -390,7 +746,18 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
             </header>
 
             {!historyLoading && sales.length === 0 ? (
-              <EmptyState title="Sin ventas" description="Aún no se ha registrado ninguna venta." />
+              <EmptyState
+                title="Sin ventas"
+                description={
+                  appliedHistorySearch ||
+                  paymentFilter !== 'all' ||
+                  sellerFilter !== 'all' ||
+                  fromDate ||
+                  toDate
+                    ? 'No hay ventas para los filtros aplicados.'
+                    : 'No hay ventas vigentes registradas.'
+                }
+              />
             ) : (
               <div className="table-wrap">
                 <table className="table">
@@ -398,7 +765,8 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                     <tr>
                       <th>Fecha</th>
                       <th>Vendedor</th>
-                      <th className="num">Ítems</th>
+                      <th>Productos</th>
+                      <th>Pago</th>
                       <th className="num">Total</th>
                       <th className="actions-col">Detalle</th>
                     </tr>
@@ -408,11 +776,24 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                       <tr key={sale.id}>
                         <td>{formatDateTime(sale.createdAt)}</td>
                         <td>{sale.userName}</td>
-                        <td className="num">{sale.itemsCount}</td>
+                        <td>
+                          <span
+                            className="product-summary"
+                            title={(saleItems[sale.id] ?? [])
+                              .map((item) => `${item.productName} ×${item.quantity}`)
+                              .join(', ')}
+                          >
+                            {summarizeSaleProducts(saleItems[sale.id] ?? [])}
+                          </span>
+                        </td>
+                        <td>{paymentMethodLabel(sale.paymentMethod)}</td>
                         <td className="num">{formatMoney(sale.total)}</td>
                         <td className="actions-col">
                           <button type="button" className="link-btn" onClick={() => void openDetail(sale.id)}>
                             Ver
+                          </button>
+                          <button type="button" className="link-btn danger" onClick={() => openVoid(sale)}>
+                            Anular
                           </button>
                         </td>
                       </tr>
@@ -470,6 +851,143 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
         </>
       )}
 
+      {tab === 'refunds' && isAdmin && (
+        <>
+          {refundsError && <p className="form-error" role="alert">{refundsError}</p>}
+
+          <section className="kpis">
+            <article className="kpi">
+              <p className="kpi-label">Devoluciones</p>
+              <p className="kpi-value">{formatNumber(refundsTotals.count)}</p>
+            </article>
+            <article className="kpi">
+              <p className="kpi-label">Monto devuelto</p>
+              <p className="kpi-value">{formatMoney(refundsTotals.amount)}</p>
+            </article>
+          </section>
+
+          <section className="card">
+            <header className="card-head">
+              <h2>Ventas anuladas</h2>
+              {refundsLoading && <Spinner />}
+            </header>
+
+            {!refundsLoading && refunds.length === 0 ? (
+              <EmptyState
+                title="Sin devoluciones"
+                description="Aún no se ha anulado ninguna venta."
+              />
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Devolución</th>
+                      <th>Productos</th>
+                      <th>Fecha</th>
+                      <th>Vendedor</th>
+                      <th>Anulada por</th>
+                      <th>Pago</th>
+                      <th className="num">Total</th>
+                      <th className="actions-col">Detalle</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {refunds.map((refund) => (
+                      <tr key={refund.id}>
+                        <td>
+                          <p className="list-title">{refund.code}</p>
+                          {refund.reason && <p className="muted small">{refund.reason}</p>}
+                        </td>
+                        <td>
+                          <span
+                            className="product-summary"
+                            title={(refundItems[refund.id] ?? [])
+                              .map((item) => `${item.productName} ×${item.quantity}`)
+                              .join(', ')}
+                          >
+                            {summarizeSaleProducts(refundItems[refund.id] ?? [])}
+                          </span>
+                        </td>
+                        <td>{formatDateTime(refund.createdAt)}</td>
+                        <td>{refund.userName}</td>
+                        <td>{refund.voidedByName}</td>
+                        <td>{paymentMethodLabel(refund.paymentMethod)}</td>
+                        <td className="num">{formatMoney(refund.total)}</td>
+                        <td className="actions-col">
+                          <button
+                            type="button"
+                            className="link-btn"
+                            onClick={() => void openDetail(refund.saleId)}
+                          >
+                            Ver venta
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <nav className="pager" aria-label="Paginación de devoluciones">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={refundsPage <= 1}
+                onClick={() => setRefundsPage((value) => Math.max(1, value - 1))}
+              >
+                Anterior
+              </button>
+              <span className="muted small">
+                Página {refundsPage} de {refundsPages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={refundsPage >= refundsPages}
+                onClick={() => setRefundsPage((value) => Math.min(refundsPages, value + 1))}
+              >
+                Siguiente
+              </button>
+            </nav>
+          </section>
+        </>
+      )}
+
+      {voiding && (
+        <Dialog
+          title="Anular venta"
+          onClose={() => setVoiding(null)}
+          footer={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setVoiding(null)}>
+                Cancelar
+              </button>
+              <Button variant="danger" loading={voidBusy} onClick={() => void confirmVoid()}>
+                Anular venta
+              </Button>
+            </>
+          }
+        >
+          <p>
+            Se anulará la venta del <strong>{formatDateTime(voiding.createdAt)}</strong> por{' '}
+            <strong>{formatMoney(voiding.total)}</strong>. Se repondrá el stock de los productos.
+          </p>
+          <label className="field">
+            <span>Motivo (opcional)</span>
+            <input
+              value={voidReason}
+              onChange={(event) => setVoidReason(maskNote(event.target.value, VOID_REASON_MAX))}
+              maxLength={VOID_REASON_MAX}
+              placeholder="Ej. cliente desistió, error de registro…"
+            />
+            <span className="muted small">{voidReason.length}/{VOID_REASON_MAX}</span>
+          </label>
+          {voidError && <Alert tone="error">{voidError}</Alert>}
+        </Dialog>
+      )}
+
       {confirming && (
         <ConfirmDialog
           title="Confirmar venta"
@@ -493,6 +1011,9 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
                 <span>Total</span>
                 <strong>{formatMoney(total)}</strong>
               </div>
+              <p className="muted small">
+                Método de pago: {paymentMethodLabel(paymentMethod)}
+              </p>
               {note.trim() && <p className="muted small">Nota: {note.trim()}</p>}
             </>
           }
@@ -504,6 +1025,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
       {detail && (
         <Dialog
           title="Detalle de venta"
+          wide
           onClose={() => setDetail(null)}
           footer={
             <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)}>
@@ -511,23 +1033,71 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
             </button>
           }
         >
-          <p className="muted small">
-            {formatDateTime(detail.createdAt)} · {detail.userName ?? '—'}
-          </p>
+          {detail.voided && (
+            <div className="void-banner" role="status">
+              <div className="row-inline row-wrap">
+                <StatusBadge tone="bad">Venta anulada</StatusBadge>
+                {detail.refundCode && (
+                  <span className="mono small">Devolución {detail.refundCode}</span>
+                )}
+              </div>
+              <p>
+                Esta venta fue anulada y el stock de sus productos fue repuesto. Abajo se conserva
+                toda la información original de la venta.
+              </p>
+            </div>
+          )}
+
+          <div className="detail-grid">
+            <div className="detail-item">
+              <p className="detail-label">Venta</p>
+              <p className="detail-value mono">#{detail.id.slice(0, 8)}</p>
+            </div>
+            <div className="detail-item">
+              <p className="detail-label">Fecha</p>
+              <p className="detail-value">{formatDateTime(detail.createdAt)}</p>
+            </div>
+            <div className="detail-item">
+              <p className="detail-label">Vendedor</p>
+              <p className="detail-value">{detail.userName ?? '—'}</p>
+            </div>
+            <div className="detail-item">
+              <p className="detail-label">Pago</p>
+              <p className="detail-value">{paymentMethodLabel(detail.paymentMethod)}</p>
+            </div>
+            <div className="detail-item">
+              <p className="detail-label">Estado</p>
+              <p className="detail-value">
+                <StatusBadge tone={detail.voided ? 'bad' : 'ok'}>
+                  {detail.voided ? 'Anulada' : 'Vigente'}
+                </StatusBadge>
+              </p>
+            </div>
+            {detail.voided && detail.refundCode && (
+              <div className="detail-item">
+                <p className="detail-label">Devolución</p>
+                <p className="detail-value mono">{detail.refundCode}</p>
+              </div>
+            )}
+          </div>
+
           <div className="table-wrap">
             <table className="table table-compact">
               <thead>
                 <tr>
                   <th>Producto</th>
-                  <th className="num">Cant.</th>
-                  <th className="num">Precio</th>
+                  <th className="num">Cantidad</th>
+                  <th className="num">Precio unit.</th>
                   <th className="num">Subtotal</th>
                 </tr>
               </thead>
               <tbody>
                 {detail.items.map((item) => (
                   <tr key={item.id}>
-                    <td>{item.productName}</td>
+                    <td>
+                      <p className="list-title">{item.productName}</p>
+                      <p className="muted small">SKU {item.productSku}</p>
+                    </td>
                     <td className="num">{item.quantity}</td>
                     <td className="num">{formatMoney(item.unitPrice)}</td>
                     <td className="num">{formatMoney(item.subtotal)}</td>
@@ -536,6 +1106,10 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
               </tbody>
             </table>
           </div>
+          <p className="muted small">
+            {detail.items.length} producto{detail.items.length === 1 ? '' : 's'} ·{' '}
+            {countUnits(detail.items)} unidad{countUnits(detail.items) === 1 ? '' : 'es'}
+          </p>
           {detail.note && <p className="muted small">Nota: {detail.note}</p>}
           <p className="sale-total">
             <span>Total</span>

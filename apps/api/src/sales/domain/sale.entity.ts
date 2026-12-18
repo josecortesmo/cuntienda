@@ -69,16 +69,33 @@ export interface SaleListQuery {
   from?: Date;
   to?: Date;
   userId?: string;
+  search?: string;
+  paymentMethod?: PaymentMethodValue;
+}
+
+export interface PaymentTotal {
+  paymentMethod: PaymentMethodValue;
+  count: number;
+  amount: Money;
 }
 
 export interface SaleListResult {
   data: SaleSummary[];
   total: number;
   totalAmount: Money;
+  paymentTotals: PaymentTotal[];
 }
 
 export interface IndicatorPoint {
   date: string;
+  count: number;
+  amount: Money;
+  cost: Money;
+  profit: Money;
+}
+
+export interface PaymentBreakdown {
+  method: PaymentMethodValue;
   count: number;
   amount: Money;
 }
@@ -93,8 +110,11 @@ export interface TopProduct {
 export interface IndicatorResult {
   count: number;
   totalAmount: Money;
+  costAmount: Money;
+  profitAmount: Money;
   top: TopProduct[];
   series: IndicatorPoint[];
+  payments: PaymentBreakdown[];
   voidedCount: number;
   voidedAmount: Money;
 }

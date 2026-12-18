@@ -29,11 +29,12 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, actorId: string) {
-    const exists = await this.users.findByEmail(dto.email);
+    const email = dto.email.trim().toLowerCase();
+    const exists = await this.users.findByEmail(email);
     if (exists) throw new ConflictError('El email ya está registrado');
 
     const user = await this.users.create({
-      email: dto.email,
+      email,
       passwordHash: await argon2.hash(dto.password),
       fullName: dto.fullName,
       role: dto.role,

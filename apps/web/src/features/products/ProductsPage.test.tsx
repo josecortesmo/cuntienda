@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,6 +55,7 @@ describe('ProductsPage', () => {
   beforeEach(() => {
     mocks.list.mockReset();
     mocks.create.mockReset();
+    mocks.update.mockReset();
   });
 
   it('lista productos con precio formateado y estado', async () => {
@@ -96,5 +97,32 @@ describe('ProductsPage', () => {
 
     renderPage();
     expect(await screen.findByText('2')).toBeInTheDocument();
+  });
+
+  it('muestra stock agotado en 0 con estado de alerta', async () => {
+    mocks.list.mockResolvedValue({
+      data: [{ ...product, stock: 0, lowStock: true }],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+
+    renderPage();
+    expect(await screen.findByText('0 · Agotado')).toBeInTheDocument();
+  });
+
+  it('permite reactivar un producto inactivo', async () => {
+    mocks.list.mockResolvedValue({
+      data: [{ ...product, isActive: false }],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+    mocks.update.mockResolvedValue({ ...product, isActive: true });
+
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Reactivar' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reactivar' }));
+
+    expect(mocks.update).toHaveBeenCalledWith('p1', { isActive: true });
   });
 });

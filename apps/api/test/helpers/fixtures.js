@@ -1,10 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Role = exports.Prisma = exports.saleSummary = exports.saleEntity = exports.saleProduct = exports.productEntity = exports.userSecret = exports.userEntity = exports.actor = exports.createAudit = exports.createTokenIssuer = exports.createSaleRepo = exports.createProductRepo = exports.createUserRepo = exports.asPrisma = exports.createPrisma = exports.fn = void 0;
+exports.Prisma = exports.saleSummary = exports.saleEntity = exports.saleProduct = exports.productEntity = exports.userSecret = exports.userEntity = exports.actor = exports.createAudit = exports.createTokenIssuer = exports.createSaleRepo = exports.createProductRepo = exports.createUserRepo = exports.asPrisma = exports.createPrisma = exports.fn = void 0;
 const globals_1 = require("@jest/globals");
 const client_1 = require("@prisma/client");
 Object.defineProperty(exports, "Prisma", { enumerable: true, get: function () { return client_1.Prisma; } });
-Object.defineProperty(exports, "Role", { enumerable: true, get: function () { return client_1.Role; } });
 const money_1 = require("../../src/common/domain/money");
 const fn = (value) => {
     const mock = globals_1.jest.fn();
@@ -80,7 +79,7 @@ exports.createAudit = createAudit;
 exports.actor = {
     id: '11111111-1111-4111-8111-111111111111',
     email: 'admin@cuntienda.local',
-    role: client_1.Role.ADMIN,
+    role: 'ADMIN',
     fullName: 'Administrador',
 };
 const userEntity = (overrides = {}) => ({

@@ -15,6 +15,7 @@ import { toBoolean } from '../common/query.transformers';
 import { USER_ROLES, UserRole } from './domain/user.entity';
 
 export class CreateUserDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail()
   email!: string;
 

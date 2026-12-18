@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { setSessionToken } from '../shared/api/client';
+import { ApiError, api } from '../shared/api/client';
 import {
+  clearSession,
+  getSessionToken,
+  saveSession,
+  touchSession,
+} from '../shared/session';
+import {
+  Alert,
   BrandMark,
   Button,
-  HealthBadge,
   ToastProvider,
   useToast,
 } from '../shared/ui';
@@ -43,6 +49,9 @@ function initials(name: string): string {
 function AppInner(): ReactElement {
   const notify = useToast();
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [booting, setBooting] = useState(true);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [bootKey, setBootKey] = useState(0);
   const [route, setRoute] = useState<AppRoute>(readRoute);
 
   const navigate = useCallback((next: AppRoute) => {
@@ -59,8 +68,38 @@ function AppInner(): ReactElement {
   }, []);
 
   useEffect(() => {
+    let active = true;
+
+    async function boot(): Promise<void> {
+      setBootError(null);
+      if (!getSessionToken()) {
+        setBooting(false);
+        return;
+      }
+      try {
+        const profile = await api.auth.me();
+        if (active) setUser(profile);
+      } catch (error) {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          clearSession();
+        } else {
+          setBootError('No se pudo verificar la sesión. Revisa la conexión con la API.');
+        }
+      } finally {
+        if (active) setBooting(false);
+      }
+    }
+
+    void boot();
+    return () => {
+      active = false;
+    };
+  }, [bootKey]);
+
+  useEffect(() => {
     function onUnauthorized(): void {
-      setSessionToken(null);
+      clearSession();
       setUser(null);
       notify('error', 'Sesión expirada. Vuelve a iniciar sesión.');
     }
@@ -68,17 +107,66 @@ function AppInner(): ReactElement {
     return () => window.removeEventListener('cuntienda:unauthorized', onUnauthorized);
   }, [notify]);
 
+  useEffect(() => {
+    if (!user) return;
+
+    function onActivity(): void {
+      touchSession();
+    }
+
+    const events = ['pointerdown', 'keydown', 'scroll', 'mousemove', 'touchstart'] as const;
+    events.forEach((event) => window.addEventListener(event, onActivity, { passive: true }));
+
+    const timer = window.setInterval(() => {
+      if (!getSessionToken()) {
+        setUser(null);
+        notify('info', 'Sesión cerrada por inactividad.');
+      }
+    }, 30_000);
+
+    return () => {
+      events.forEach((event) => window.removeEventListener(event, onActivity));
+      window.clearInterval(timer);
+    };
+  }, [user, notify]);
+
   function logout(): void {
-    setSessionToken(null);
+    clearSession();
     setUser(null);
     notify('info', 'Sesión cerrada.');
+  }
+
+  function retryBoot(): void {
+    setBooting(true);
+    setBootKey((key) => key + 1);
+  }
+
+  if (booting) {
+    return (
+      <div className="splash">
+        <BrandMark />
+        <p className="muted">
+          <span className="spinner" aria-hidden="true" /> Cargando…
+        </p>
+      </div>
+    );
+  }
+
+  if (bootError) {
+    return (
+      <div className="splash">
+        <BrandMark />
+        <Alert tone="error">{bootError}</Alert>
+        <Button onClick={retryBoot}>Reintentar</Button>
+      </div>
+    );
   }
 
   if (!user) {
     return (
       <LoginPage
         onLogin={(result) => {
-          setSessionToken(result.accessToken);
+          saveSession(result.accessToken);
           setUser(result.user);
           setRoute('dashboard');
           window.location.hash = '#/dashboard';
@@ -142,7 +230,6 @@ function AppInner(): ReactElement {
       <div className="main">
         <header className="topbar">
           <span className="topbar-title">{current.label}</span>
-          <HealthBadge />
         </header>
 
         <main className="content" id="main">

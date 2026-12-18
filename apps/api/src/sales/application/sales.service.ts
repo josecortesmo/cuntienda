@@ -82,7 +82,22 @@ export class SalesService {
       from: query.from ? new Date(query.from) : undefined,
       to: query.to ? new Date(query.to) : undefined,
       userId: query.userId,
+      search: query.search?.trim() || undefined,
+      paymentMethod: query.paymentMethod,
     });
+
+    const byPaymentMethod = result.paymentTotals.map((row) => ({
+      paymentMethod: row.paymentMethod,
+      count: row.count,
+      amount: row.amount.format(),
+    }));
+    const allPayments = result.paymentTotals.reduce(
+      (acc, row) => ({
+        count: acc.count + row.count,
+        amount: acc.amount.add(row.amount),
+      }),
+      { count: 0, amount: Money.fromDecimal('0.00') },
+    );
 
     return {
       data: result.data.map((sale) => ({
@@ -96,7 +111,12 @@ export class SalesService {
         voided: sale.voided,
       })),
       meta: { page, limit, total: result.total, totalPages: Math.ceil(result.total / limit) },
-      totals: { count: result.total, amount: result.totalAmount.format() },
+      totals: {
+        count: result.total,
+        amount: result.totalAmount.format(),
+        byPaymentMethod,
+        allPayments: { count: allPayments.count, amount: allPayments.amount.format() },
+      },
     };
   }
 
@@ -122,6 +142,9 @@ export class SalesService {
       to,
       salesCount: result.count,
       totalAmount: result.totalAmount.format(),
+      costAmount: result.costAmount.format(),
+      profitAmount: result.profitAmount.format(),
+      marginPercent: this.margin(result.totalAmount, result.profitAmount),
       averageTicket: result.totalAmount.divide(result.count).format(),
       voidedCount: result.voidedCount,
       voidedAmount: result.voidedAmount.format(),
@@ -131,12 +154,25 @@ export class SalesService {
         quantity: row.quantity,
         amount: row.amount.format(),
       })),
+      payments: result.payments.map((row) => ({
+        method: row.method,
+        count: row.count,
+        amount: row.amount.format(),
+      })),
       series: result.series.map((row) => ({
         date: row.date,
         salesCount: row.count,
         amount: row.amount.format(),
+        cost: row.cost.format(),
+        profit: row.profit.format(),
       })),
     };
+  }
+
+  private margin(revenue: Money, profit: Money): number {
+    const total = Number(revenue.format());
+    if (total === 0) return 0;
+    return Number(((Number(profit.format()) / total) * 100).toFixed(2));
   }
 
   private present(sale: SaleEntity) {

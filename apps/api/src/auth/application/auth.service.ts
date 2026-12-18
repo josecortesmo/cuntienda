@@ -18,7 +18,7 @@ export class AuthService {
     expiresIn: number;
     user: { id: string; email: string; fullName: string; role: string };
   }> {
-    const user = await this.users.findByEmail(dto.email);
+    const user = await this.users.findByEmail(dto.email.trim().toLowerCase());
     if (!user) throw new UnauthorizedError('Credenciales inválidas');
     if (!user.isActive) throw new ForbiddenError('Usuario inactivo');
 

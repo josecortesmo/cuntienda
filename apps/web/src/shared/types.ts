@@ -57,13 +57,18 @@ export interface SaleItem {
   subtotal: string;
 }
 
+export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD';
+
 export interface Sale {
   id: string;
   userId: string;
   userName?: string;
   total: string;
+  paymentMethod: PaymentMethod;
   note: string | null;
   createdAt: string;
+  voided: boolean;
+  refundCode: string | null;
   items: SaleItem[];
 }
 
@@ -72,20 +77,74 @@ export interface SaleListItem {
   userId: string;
   userName: string;
   total: string;
+  paymentMethod: PaymentMethod;
   itemsCount: number;
   createdAt: string;
+  voided: boolean;
+}
+
+export interface PaymentTotal {
+  paymentMethod: PaymentMethod;
+  count: number;
+  amount: string;
 }
 
 export interface SalesList {
   data: SaleListItem[];
   meta: PageMeta;
+  totals: {
+    count: number;
+    amount: string;
+    byPaymentMethod: PaymentTotal[];
+    allPayments: { count: number; amount: string };
+  };
+}
+
+export interface RefundListItem {
+  id: string;
+  number: number;
+  code: string;
+  saleId: string;
+  userId: string;
+  userName: string;
+  voidedByName: string;
+  total: string;
+  paymentMethod: PaymentMethod;
+  reason: string | null;
+  createdAt: string;
+  itemsCount: number;
+}
+
+export interface RefundDetail extends RefundListItem {
+  voidedById: string;
+  note: string | null;
+  saleCreatedAt: string;
+  items: SaleItem[];
+}
+
+export interface RefundsList {
+  data: RefundListItem[];
+  meta: PageMeta;
   totals: { count: number; amount: string };
+}
+
+export interface VoidSaleResult {
+  id: string;
+  number: number;
+  code: string;
+  saleId: string;
+  total: string;
+  paymentMethod: PaymentMethod;
+  reason: string | null;
+  createdAt: string;
 }
 
 export interface IndicatorPoint {
   date: string;
   salesCount: number;
   amount: string;
+  cost: string;
+  profit: string;
 }
 
 export interface Indicators {
@@ -93,8 +152,14 @@ export interface Indicators {
   to: string;
   salesCount: number;
   totalAmount: string;
+  costAmount: string;
+  profitAmount: string;
+  marginPercent: number;
   averageTicket: string;
+  voidedCount: number;
+  voidedAmount: string;
   topProducts: Array<{ productId: string; name: string; quantity: number; amount: string }>;
+  payments: Array<{ method: PaymentMethod; count: number; amount: string }>;
   series: IndicatorPoint[];
 }
 
