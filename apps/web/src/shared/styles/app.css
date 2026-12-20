@@ -2654,3 +2654,33 @@ select option {
   }
 }
 
+/* ---------- Marca complementaria ---------- */
+
+.logo-type--co-branded {
+  display: block;
+}
+
+.logo-optional-brand {
+  display: block;
+  color: var(--fg-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Perfil de usuario ---------- */
+
+.profile-email {
+  overflow-wrap: anywhere;
+}
+
+.profile-password-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 0.9rem;
+}

@@ -3,7 +3,9 @@ import { ApiError, api } from '../shared/api/client';
 import {
   clearSession,
   getSessionToken,
+  restoreSessionToken,
   saveSession,
+  sessionChanged,
   touchSession,
 } from '../shared/session';
 import {
@@ -14,6 +16,7 @@ import {
   useToast,
 } from '../shared/ui';
 import { LoginPage } from '../features/auth/LoginPage';
+import { ProfilePage } from '../features/profile/ProfilePage';
 import { CatalogPage } from '../features/catalog/CatalogPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { ProductsPage } from '../features/products/ProductsPage';
@@ -21,7 +24,7 @@ import { SalesPage } from '../features/sales/SalesPage';
 import { UsersPage } from '../features/users/UsersPage';
 import type { AuthUser } from '../shared/types';
 
-type AppRoute = 'dashboard' | 'products' | 'sales' | 'users' | 'catalog';
+type AppRoute = 'dashboard' | 'products' | 'sales' | 'users' | 'catalog' | 'profile';
 
 const NAV: Array<{ id: AppRoute; label: string; icon: string; adminOnly?: boolean; devOnly?: boolean }> = [
   { id: 'dashboard', label: 'Resumen', icon: '◈' },
@@ -29,6 +32,7 @@ const NAV: Array<{ id: AppRoute; label: string; icon: string; adminOnly?: boolea
   { id: 'sales', label: 'Ventas', icon: '⇄' },
   { id: 'users', label: 'Usuarios', icon: '☰', adminOnly: true },
   { id: 'catalog', label: 'Catálogo UI', icon: '✧', adminOnly: true, devOnly: true },
+  { id: 'profile', label: 'Mi perfil', icon: '◎' },
 ];
 
 function readRoute(): AppRoute {
@@ -72,17 +76,33 @@ function AppInner(): ReactElement {
 
     async function boot(): Promise<void> {
       setBootError(null);
-      if (!getSessionToken()) {
+      const restoringToken = restoreSessionToken();
+
+      if (!restoringToken) {
         setBooting(false);
         return;
       }
       try {
         const profile = await api.auth.me();
-        if (active) setUser(profile);
-      } catch (error) {
-        if (!active) return;
-        if (error instanceof ApiError && error.status === 401) {
+
+        if (!active || getSessionToken() !== restoringToken) return;
+
+        if (profile.isActive !== true) {
           clearSession();
+          setUser(null);
+          return;
+        }
+
+        setUser(profile);
+      } catch (error) {
+        if (!active || getSessionToken() !== restoringToken) return;
+
+        if (
+          error instanceof ApiError &&
+          [401, 403, 404].includes(error.status)
+        ) {
+          clearSession();
+          setUser(null);
         } else {
           setBootError('No se pudo verificar la sesión. Revisa la conexión con la API.');
         }
@@ -110,22 +130,34 @@ function AppInner(): ReactElement {
   useEffect(() => {
     if (!user) return;
 
+    function checkSession(): void {
+      if (sessionChanged()) return;
+      if (!getSessionToken()) {
+        clearSession();
+        setUser(null);
+        notify('info', 'Sesión cerrada por inactividad.');
+      }
+    }
+
     function onActivity(): void {
       touchSession();
+      checkSession();
     }
 
     const events = ['pointerdown', 'keydown', 'scroll', 'mousemove', 'touchstart'] as const;
     events.forEach((event) => window.addEventListener(event, onActivity, { passive: true }));
 
-    const timer = window.setInterval(() => {
-      if (!getSessionToken()) {
-        setUser(null);
-        notify('info', 'Sesión cerrada por inactividad.');
-      }
-    }, 30_000);
+    window.addEventListener('focus', checkSession);
+    window.addEventListener('pageshow', checkSession);
+    document.addEventListener('visibilitychange', checkSession);
+
+    const timer = window.setInterval(checkSession, 30_000);
 
     return () => {
       events.forEach((event) => window.removeEventListener(event, onActivity));
+      window.removeEventListener('focus', checkSession);
+      window.removeEventListener('pageshow', checkSession);
+      document.removeEventListener('visibilitychange', checkSession);
       window.clearInterval(timer);
     };
   }, [user, notify]);
@@ -133,7 +165,6 @@ function AppInner(): ReactElement {
   function logout(): void {
     clearSession();
     setUser(null);
-    notify('info', 'Sesión cerrada.');
   }
 
   function retryBoot(): void {
@@ -170,7 +201,6 @@ function AppInner(): ReactElement {
           setUser(result.user);
           setRoute('dashboard');
           window.location.hash = '#/dashboard';
-          notify('success', `Bienvenido, ${result.user.fullName}.`);
         }}
       />
     );
@@ -191,6 +221,7 @@ function AppInner(): ReactElement {
     sales: <SalesPage user={user} />,
     users: <UsersPage user={user} />,
     catalog: <CatalogPage />,
+    profile: <ProfilePage user={user} />,
   };
 
   return (
@@ -241,8 +272,30 @@ function AppInner(): ReactElement {
 }
 
 export default function App(): ReactElement {
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    function synchronize(): void {
+      if (sessionChanged()) setRevision((value) => value + 1);
+    }
+
+    // La revisión desmonta el perfil y los formularios antes de verificar /auth/me.
+    window.addEventListener('storage', synchronize);
+    window.addEventListener('focus', synchronize);
+    window.addEventListener('pageshow', synchronize);
+    document.addEventListener('visibilitychange', synchronize);
+    const timer = window.setInterval(synchronize, 30_000);
+    return () => {
+      window.removeEventListener('storage', synchronize);
+      window.removeEventListener('focus', synchronize);
+      window.removeEventListener('pageshow', synchronize);
+      document.removeEventListener('visibilitychange', synchronize);
+      window.clearInterval(timer);
+    };
+  }, []);
+
   return (
-    <ToastProvider>
+    <ToastProvider key={revision}>
       <AppInner />
     </ToastProvider>
   );

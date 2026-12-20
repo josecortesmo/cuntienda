@@ -2,13 +2,13 @@ import { useState, type FormEvent, type ReactElement } from 'react';
 import { ApiError, api } from '../../shared/api/client';
 import { branding } from '../../config/branding';
 import { normalizeEmail } from '../../shared/validation';
-import { maskEmail, maskPassword } from '../../shared/inputMasks';
+import { maskEmail } from '../../shared/inputMasks';
 import { Alert, BrandMark, Button, PasswordField, TextField } from '../../shared/ui';
 import type { LoginResponse } from '../../shared/types';
 
 /**
  * Autenticación — dueño: Cristian.
- * Contrato: POST /auth/login. La sesión se mantiene en memoria (App).
+ * Contrato: POST /auth/login. La sesión persistente se administra desde App.
  */
 export function LoginPage({ onLogin }: { onLogin: (result: LoginResponse) => void }): ReactElement {
   const [email, setEmail] = useState('');
@@ -69,8 +69,6 @@ export function LoginPage({ onLogin }: { onLogin: (result: LoginResponse) => voi
             label="Contraseña"
             value={password}
             onChange={setPassword}
-            maxLength={72}
-            mask={(value) => maskPassword(value, 72)}
             required
           />
 

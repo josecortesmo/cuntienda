@@ -12,7 +12,7 @@ export const branding = {
     'Productos, inventario, ventas y usuarios en una sola interfaz. Rápida en mostrador, clara para decidir.',
   themeColor: '#070503',
   optionalBrand: {
-    enabled: false,
+    enabled: import.meta.env.VITE_OPTIONAL_BRAND === 'true',
     name: 'La Granja',
   },
 } as const;
