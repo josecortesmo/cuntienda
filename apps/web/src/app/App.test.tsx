@@ -15,7 +15,8 @@ import {
 } from 'vitest';
 
 import App from './App';
-import { ApiError, api } from '../shared/api/client';
+import { ApiError } from '../shared/api/http';
+import { api } from '../api/client';
 import {
   clearSession,
   getSessionToken,
@@ -24,23 +25,23 @@ import {
 } from '../shared/session';
 import type { AuthProfile } from '../shared/types';
 
-vi.mock('../features/dashboard/DashboardPage', () => ({
+vi.mock('../features/dashboard', () => ({
   DashboardPage: () => <div>Dashboard de prueba</div>,
 }));
 
-vi.mock('../features/products/ProductsPage', () => ({
+vi.mock('../features/products', () => ({
   ProductsPage: () => <div>Productos de prueba</div>,
 }));
 
-vi.mock('../features/sales/SalesPage', () => ({
+vi.mock('../features/sales', () => ({
   SalesPage: () => <div>Ventas de prueba</div>,
 }));
 
-vi.mock('../features/users/UsersPage', () => ({
+vi.mock('../features/users', () => ({
   UsersPage: () => <div>Usuarios de prueba</div>,
 }));
 
-vi.mock('../features/catalog/CatalogPage', () => ({
+vi.mock('../features/catalog', () => ({
   CatalogPage: () => <div>Catalogo de prueba</div>,
 }));
 
