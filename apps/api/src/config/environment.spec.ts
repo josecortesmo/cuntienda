@@ -68,4 +68,11 @@ describe('loadEnvironment', () => {
 
     expect(() => loadEnvironment()).toThrow(/PORT/);
   });
+
+  it('usa lista vacia de CORS cuando CORS_ORIGIN no esta definido', () => {
+    setBase();
+    delete process.env.CORS_ORIGIN;
+
+    expect(loadEnvironment().corsOrigins).toEqual([]);
+  });
 });

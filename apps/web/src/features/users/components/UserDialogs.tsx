@@ -45,16 +45,16 @@ export function UserDialogs({
   editForm: UserEditForm;
   editError: string | null;
   onEditFormChange: (next: UserEditForm) => void;
-  onSubmitEdit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmitEdit: (event: FormEvent<HTMLFormElement>, target: UserItem) => void;
   onCloseEdit: () => void;
   resetting: UserItem | null;
   newPassword: string;
   onNewPasswordChange: (value: string) => void;
   resetError: string | null;
-  onSubmitReset: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmitReset: (event: FormEvent<HTMLFormElement>, target: UserItem) => void;
   onCloseReset: () => void;
   deleting: UserItem | null;
-  onConfirmDeactivate: () => void;
+  onConfirmDeactivate: (target: UserItem) => void;
   onCloseDeactivate: () => void;
   currentUserId: string;
   busy: boolean;
@@ -132,7 +132,7 @@ export function UserDialogs({
             </>
           }
         >
-          <form id="user-edit" className="form-grid" onSubmit={(event) => void onSubmitEdit(event)} noValidate>
+          <form id="user-edit" className="form-grid" onSubmit={(event) => void onSubmitEdit(event, editing)} noValidate>
             <p className="muted small form-span">{editing.email}</p>
             <TextField
               id="user-edit-name"
@@ -179,7 +179,7 @@ export function UserDialogs({
             </>
           }
         >
-          <form id="user-reset" className="form-grid" onSubmit={(event) => void onSubmitReset(event)} noValidate>
+          <form id="user-reset" className="form-grid" onSubmit={(event) => void onSubmitReset(event, resetting)} noValidate>
             <p className="muted small form-span">{resetting.email}</p>
             <div className="form-span">
               <PasswordField
@@ -212,7 +212,7 @@ export function UserDialogs({
           }
           confirmLabel="Desactivar"
           loading={busy}
-          onConfirm={onConfirmDeactivate}
+          onConfirm={() => onConfirmDeactivate(deleting)}
           onClose={onCloseDeactivate}
         />
       )}

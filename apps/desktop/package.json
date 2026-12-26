@@ -9,7 +9,9 @@
     "build": "node build.cjs",
     "start": "electron .",
     "dev": "node build.cjs && electron .",
-    "dist": "node build.cjs && electron-builder --win nsis"
+    "dist": "node build.cjs && electron-builder --win nsis",
+    "pretest": "node -e \"require('node:fs').mkdirSync('coverage',{recursive:true})\"",
+    "test": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-coverage-include=main.cjs --test-coverage-include=build.cjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/build.test.cjs test/main.test.cjs"
   },
   "devDependencies": {
     "electron": "45.6.1",

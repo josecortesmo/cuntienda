@@ -36,7 +36,7 @@ const demoRows: DemoRow[] = [
 
 const columns: Array<DataColumn<DemoRow>> = [
   { key: 'name', header: 'Estado', render: (row) => <StatusBadge tone={row.tone}>{row.name}</StatusBadge> },
-  { key: 'id', header: 'ID', align: 'right', render: (row) => <span className="mono">{row.id}</span> },
+  { key: 'id', header: 'ID', align: 'right', hideOnMobile: true, render: (row) => <span className="mono">{row.id}</span> },
 ];
 
 export function CatalogPage(): ReactElement {

@@ -129,3 +129,27 @@ describe('nota', () => {
     expect(validateNote('a'.repeat(LIMITS.noteMax + 1))).toContain('150');
   });
 });
+
+describe('límites superiores y caracteres especiales', () => {
+  it('rechaza SKU por encima del máximo', () => {
+    expect(validateSku('A'.repeat(LIMITS.skuMax + 1)).error).toBe('No puede superar 25 caracteres.');
+  });
+
+  it('rechaza nombre de producto demasiado largo o con caracteres no permitidos', () => {
+    expect(validateProductName('a'.repeat(LIMITS.productNameMax + 1)).error).toBe(
+      'No puede superar 50 caracteres.',
+    );
+    expect(validateProductName('Café @raro').error).toBe(
+      'El nombre solo admite letras, números, espacios y signos básicos.',
+    );
+  });
+
+  it('exige un nombre de persona de al menos 3 caracteres', () => {
+    expect(validatePersonName('Al').error).toBe('Debe tener al menos 3 caracteres.');
+  });
+
+  it('rechaza correo por encima de la longitud máxima', () => {
+    const largo = `${'a'.repeat(LIMITS.emailMax)}@x.co`;
+    expect(validateEmailAddress(largo).error).toBe('El correo no puede superar 254 caracteres.');
+  });
+});

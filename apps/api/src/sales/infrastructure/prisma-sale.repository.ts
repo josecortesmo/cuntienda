@@ -181,11 +181,15 @@ export class PrismaSaleRepository implements SaleRepository {
         SELECT to_char(date_trunc(${query.groupBy}, s.created_at), 'YYYY-MM-DD') AS date,
                COUNT(*)::int AS count,
                COALESCE(SUM(s.total), 0)::text AS amount,
-               COALESCE(SUM(
-                 (SELECT COALESCE(SUM(si.unit_cost * si.quantity), 0)
-                  FROM sale_items si WHERE si.sale_id = s.id)
-               ), 0)::text AS cost
+               COALESCE(SUM(item_cost.cost), 0)::text AS cost
         FROM sales s
+        LEFT JOIN (
+          SELECT si.sale_id, SUM(si.unit_cost * si.quantity) AS cost
+          FROM sale_items si
+          JOIN sales s2 ON s2.id = si.sale_id
+          WHERE s2.created_at >= ${query.from} AND s2.created_at <= ${query.to}
+          GROUP BY si.sale_id
+        ) item_cost ON item_cost.sale_id = s.id
         WHERE s.created_at >= ${query.from} AND s.created_at <= ${query.to}
           AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.sale_id = s.id)
         GROUP BY 1

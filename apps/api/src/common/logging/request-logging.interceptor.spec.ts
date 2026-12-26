@@ -46,4 +46,26 @@ describe('RequestLoggingInterceptor', () => {
     expect(request.correlationId).toBe('abc-123');
     expect(response.setHeader).toHaveBeenCalledWith('x-correlation-id', 'abc-123');
   });
+
+  it('usa la url cuando la peticion no trae originalUrl', async () => {
+    const request = { method: 'GET', url: '/api/health', headers: {} } as {
+      method: string;
+      originalUrl?: string;
+      url: string;
+      headers: Record<string, string>;
+      correlationId?: string;
+    };
+    const response = { statusCode: 200, setHeader: jest.fn() };
+    const context = {
+      switchToHttp: () => ({ getRequest: () => request, getResponse: () => response }),
+    } as unknown as ExecutionContext;
+
+    await new Promise<void>((resolve) => {
+      new RequestLoggingInterceptor()
+        .intercept(context, { handle: () => of('ok') })
+        .subscribe({ complete: () => resolve() });
+    });
+
+    expect(request.correlationId).toMatch(/^[0-9a-f-]{36}$/);
+  });
 });

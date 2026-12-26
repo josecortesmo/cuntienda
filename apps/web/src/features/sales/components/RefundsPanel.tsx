@@ -71,11 +71,11 @@ export function RefundsPanel({
               <tbody>
                 {refunds.map((refund) => (
                   <tr key={refund.id}>
-                    <td>
+                    <td data-label="Devolución">
                       <p className="list-title">{refund.code}</p>
                       {refund.reason && <p className="muted small">{refund.reason}</p>}
                     </td>
-                    <td>
+                    <td data-label="Productos">
                       <span
                         className="product-summary"
                         title={(refundItems[refund.id] ?? []).map((item) => `${item.productName} ×${item.quantity}`).join(', ')}
@@ -83,12 +83,12 @@ export function RefundsPanel({
                         {summarizeSaleProducts(refundItems[refund.id] ?? [])}
                       </span>
                     </td>
-                    <td>{formatDateTime(refund.createdAt)}</td>
-                    <td>{refund.userName}</td>
-                    <td>{refund.voidedByName}</td>
-                    <td>{paymentMethodLabel(refund.paymentMethod)}</td>
-                    <td className="num">{formatMoney(refund.total)}</td>
-                    <td className="actions-col">
+                    <td data-label="Fecha">{formatDateTime(refund.createdAt)}</td>
+                    <td data-label="Vendedor">{refund.userName}</td>
+                    <td data-label="Anulada por">{refund.voidedByName}</td>
+                    <td data-label="Pago">{paymentMethodLabel(refund.paymentMethod)}</td>
+                    <td className="num" data-label="Total">{formatMoney(refund.total)}</td>
+                    <td className="actions-col" data-label="Detalle">
                       <button type="button" className="link-btn" onClick={() => onOpenSale(refund.saleId)}>
                         Ver venta
                       </button>

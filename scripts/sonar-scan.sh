@@ -23,8 +23,12 @@ esac
 
 run_api=0
 run_web=0
+run_mobile=0
+run_desktop=0
 case " $APPS " in *" api "*) run_api=1 ;; esac
 case " $APPS " in *" web "*) run_web=1 ;; esac
+case " $APPS " in *" mobile "*) run_mobile=1 ;; esac
+case " $APPS " in *" desktop "*) run_desktop=1 ;; esac
 
 echo "========================================"
 echo " CUNTienda - Analisis de calidad"
@@ -69,6 +73,37 @@ if [ "$run_web" = "1" ]; then
     npm run test:coverage
 fi
 
+if [ "$run_desktop" = "1" ]; then
+  (
+    cd apps/desktop &&
+      mkdir -p coverage &&
+      node --test --experimental-test-coverage \
+        --test-reporter=spec --test-reporter-destination=stdout \
+        --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+        --test-coverage-include=main.cjs \
+        --test-coverage-include=build.cjs \
+        --test-coverage-lines=100 \
+        --test-coverage-branches=100 \
+        --test-coverage-functions=100 \
+        test/*.test.cjs
+  )
+fi
+
+if [ "$run_mobile" = "1" ]; then
+  (
+    cd apps/mobile &&
+      mkdir -p coverage &&
+      node --test --experimental-test-coverage \
+        --test-reporter=spec --test-reporter-destination=stdout \
+        --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+        --test-coverage-include=build.cjs \
+        --test-coverage-lines=100 \
+        --test-coverage-branches=100 \
+        --test-coverage-functions=100 \
+        test/*.test.cjs
+  )
+fi
+
 echo "[3/5] Preparando reportes de cobertura..."
 
 prepare_lcov() {
@@ -84,12 +119,33 @@ prepare_lcov() {
   sed "s|^SF:src/|SF:${prefijo}/|" "$original" > "$adaptado"
 }
 
+prepare_wrapper_lcov() {
+  local original="$1"
+  local adaptado="$2"
+  local prefijo="$3"
+
+  if [ ! -s "$original" ]; then
+    echo "ERROR: No se encontro el reporte LCOV: $original"
+    exit 1
+  fi
+
+  sed "s|^SF:|SF:${prefijo}/|" "$original" > "$adaptado"
+}
+
 if [ "$run_api" = "1" ]; then
   prepare_lcov "apps/api/coverage/lcov.info" "apps/api/coverage/lcov-root.info" "apps/api/src"
 fi
 
 if [ "$run_web" = "1" ]; then
   prepare_lcov "apps/web/coverage/lcov.info" "apps/web/coverage/lcov-root.info" "apps/web/src"
+fi
+
+if [ "$run_desktop" = "1" ]; then
+  prepare_wrapper_lcov "apps/desktop/coverage/lcov.info" "apps/desktop/coverage/lcov-root.info" "apps/desktop"
+fi
+
+if [ "$run_mobile" = "1" ]; then
+  prepare_wrapper_lcov "apps/mobile/coverage/lcov.info" "apps/mobile/coverage/lcov-root.info" "apps/mobile"
 fi
 
 echo "Reportes LCOV preparados."

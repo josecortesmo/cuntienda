@@ -204,11 +204,10 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
     }
   }
 
-  async function confirmDeactivate(): Promise<void> {
-    if (!deleting) return;
+  async function confirmDeactivate(target: Product): Promise<void> {
     setDeletingBusy(true);
     try {
-      await productsApi.deactivate(deleting.id);
+      await productsApi.deactivate(target.id);
       notify('success', 'Producto desactivado.');
       setDeleting(null);
       setReloadKey((key) => key + 1);
@@ -219,11 +218,10 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
     }
   }
 
-  async function confirmReactivate(): Promise<void> {
-    if (!reactivating) return;
+  async function confirmReactivate(target: Product): Promise<void> {
     setReactivatingBusy(true);
     try {
-      await productsApi.update(reactivating.id, { isActive: true });
+      await productsApi.update(target.id, { isActive: true });
       notify('success', 'Producto reactivado.');
       setReactivating(null);
       setReloadKey((key) => key + 1);
@@ -327,11 +325,11 @@ export function ProductsPage({ user }: { user: AuthUser }): ReactElement {
       <ProductStatusDialogs
         deleting={deleting}
         deletingBusy={deletingBusy}
-        onConfirmDeactivate={() => { void confirmDeactivate(); }}
+        onConfirmDeactivate={(target) => { void confirmDeactivate(target); }}
         onCloseDeactivate={() => setDeleting(null)}
         reactivating={reactivating}
         reactivatingBusy={reactivatingBusy}
-        onConfirmReactivate={() => { void confirmReactivate(); }}
+        onConfirmReactivate={(target) => { void confirmReactivate(target); }}
         onCloseReactivate={() => setReactivating(null)}
       />
     </div>

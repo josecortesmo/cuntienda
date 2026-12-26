@@ -400,4 +400,58 @@ describe('App - seguridad y restauracion de sesiones', () => {
     expect(me).toHaveBeenCalledTimes(1);
     expect(getSessionToken()).toBe('jwt-a');
   });
+
+  it('mantiene la sesión activa al recuperar el foco o registrar actividad', async () => {
+    saveSession('jwt-prueba');
+    const me = vi.spyOn(api.auth, 'me').mockResolvedValue(PROFILE);
+    render(<App />);
+
+    await screen.findByText('Dashboard de prueba');
+    fireEvent(window, new Event('focus'));
+    fireEvent(window, new Event('pointerdown'));
+
+    expect(screen.getByText('Dashboard de prueba')).toBeInTheDocument();
+    expect(me).toHaveBeenCalledTimes(1);
+    expect(getSessionToken()).toBe('jwt-prueba');
+  });
+
+  it('ignora el fallo de restauración si la interfaz se desmonta antes', async () => {
+    saveSession('jwt-prueba');
+    let reject!: (reason?: unknown) => void;
+    vi.spyOn(api.auth, 'me').mockReturnValue(
+      new Promise<AuthProfile>((_resolve, fail) => {
+        reject = fail;
+      }),
+    );
+
+    const { unmount } = render(<App />);
+    unmount();
+
+    await act(async () => {
+      reject(new ApiError(500, 'Fallo'));
+    });
+
+    expect(getSessionToken()).toBe('jwt-prueba');
+  });
+
+  it('descarta un fallo de verificación si la sesión cambió durante la consulta', async () => {
+    saveSession('jwt-prueba');
+    let reject!: (reason?: unknown) => void;
+    vi.spyOn(api.auth, 'me').mockReturnValue(
+      new Promise<AuthProfile>((_resolve, fail) => {
+        reject = fail;
+      }),
+    );
+
+    render(<App />);
+
+    await act(async () => {
+      localStorage.setItem('cuntienda.session.token', 'jwt-otra');
+      reject(new ApiError(500, 'Fallo'));
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

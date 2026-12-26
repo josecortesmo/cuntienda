@@ -100,6 +100,17 @@ describe('PrismaRefundRepository', () => {
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it('propaga los errores no esperados al crear la devolucion', async () => {
+    prisma.sale.findUnique.mockResolvedValueOnce(saleRow);
+    prisma.refund.findUnique.mockResolvedValueOnce(null);
+    prisma.product.update.mockResolvedValue({});
+    prisma.refund.create.mockRejectedValueOnce(new Error('fallo inesperado'));
+
+    await expect(
+      repo.voidSale({ saleId: saleRow.id, voidedById: saleRow.userId, reason: null }),
+    ).rejects.toThrow('fallo inesperado');
+  });
+
   it('lista devoluciones con totales', async () => {
     prisma.refund.count.mockResolvedValueOnce(1);
     prisma.refund.aggregate.mockResolvedValueOnce({ _sum: { total: new Prisma.Decimal('1500.00') } });
@@ -183,5 +194,48 @@ describe('PrismaRefundRepository', () => {
     expect(result.totalAmount.format()).toBe('0.00');
     expect(result.byPaymentMethod).toEqual([]);
     expect(result.series).toEqual([]);
+  });
+
+  it('aplica solo el limite superior si no se envia fecha inicial', async () => {
+    prisma.refund.count.mockResolvedValueOnce(0);
+    prisma.refund.aggregate.mockResolvedValueOnce({ _sum: { total: null } });
+    prisma.refund.findMany.mockResolvedValueOnce([]);
+
+    await repo.list({ page: 1, limit: 20, to: new Date('2026-12-31') });
+
+    expect(prisma.refund.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { createdAt: { lte: new Date('2026-12-31') } } }),
+    );
+  });
+
+  it('aplica solo el limite inferior si no se envia fecha final', async () => {
+    prisma.refund.count.mockResolvedValueOnce(0);
+    prisma.refund.aggregate.mockResolvedValueOnce({ _sum: { total: null } });
+    prisma.refund.findMany.mockResolvedValueOnce([]);
+
+    await repo.list({ page: 1, limit: 20, from: new Date('2026-12-01') });
+
+    expect(prisma.refund.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { createdAt: { gte: new Date('2026-12-01') } } }),
+    );
+  });
+
+  it('tolera agregados incompletos en los indicadores', async () => {
+    prisma.refund.aggregate.mockResolvedValueOnce({ _sum: { total: null } });
+    prisma.refund.groupBy.mockResolvedValueOnce([
+      { paymentMethod: 'CARD', _sum: { total: null } },
+    ]);
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+
+    const result = await repo.indicators({
+      from: new Date('2026-12-01'),
+      to: new Date('2026-12-31'),
+      groupBy: 'day',
+    });
+
+    expect(result.count).toBe(0);
+    expect(result.totalAmount.format()).toBe('0.00');
+    expect(result.byPaymentMethod[0].count).toBe(0);
+    expect(result.byPaymentMethod[0].amount.format()).toBe('0.00');
   });
 });

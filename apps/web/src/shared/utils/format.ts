@@ -74,6 +74,16 @@ export function parseInteger(value: string): number | null {
   return parsed;
 }
 
+export function hasEmailShape(value: string): boolean {
+  if (/\s/.test(value)) return false;
+  const parts = value.split('@');
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  if (local.length === 0 || domain.length === 0) return false;
+  const lastDot = domain.lastIndexOf('.');
+  return lastDot > 0 && lastDot < domain.length - 1;
+}
+
 export function isValidEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  return hasEmailShape(value.trim());
 }

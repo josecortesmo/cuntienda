@@ -236,6 +236,19 @@ describe('DashboardPage - resumen e indicadores', () => {
     });
   });
 
+  it('aplica el rango de 30 días después de otro preset', async () => {
+    renderDashboard();
+
+    await screen.findByRole('heading', { level: 1, name: 'Hola, Ana' });
+    await waitFor(() => expect(mocks.loadIndicators).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: '7 días' }));
+    await waitFor(() => expect(mocks.loadIndicators).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByRole('button', { name: '30 días' }));
+    await waitFor(() => expect(mocks.loadIndicators).toHaveBeenCalledTimes(3));
+  });
+
   it('limita al cajero a los accesos de mostrador y omite los indicadores administrativos', async () => {
     mocks.listProducts.mockResolvedValue({
       data: [makeProduct({ id: 'low', name: 'Producto con stock bajo', lowStock: true, stock: 2 })],
@@ -283,5 +296,65 @@ describe('DashboardPage - resumen e indicadores', () => {
     renderDashboard();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('usa el singular cuando hay un solo ticket en el rango', async () => {
+    mocks.loadIndicators.mockResolvedValue(
+      makeIndicators({
+        salesCount: 1,
+        voidedCount: 0,
+        payments: [{ method: 'CASH', count: 1, amount: '15000.00' }],
+        series: [
+          { date: '2026-01-02', salesCount: 1, amount: '15000.00', cost: '10000.00', profit: '5000.00' },
+          { date: '2026-01-03', salesCount: 2, amount: '30000.00', cost: '20000.00', profit: '10000.00' },
+        ],
+      }),
+    );
+
+    renderDashboard();
+
+    expect(await screen.findByText(/Total ventas \(1 ticket\)/)).toBeInTheDocument();
+    expect(
+      screen.getAllByText((_, element) => element?.tagName === 'LI' && (element.textContent ?? '').includes('(1 venta)')),
+    ).toHaveLength(2);
+    expect(
+      screen.getAllByText((_, element) => element?.tagName === 'LI' && (element.textContent ?? '').includes('(2 ventas)')),
+    ).toHaveLength(2);
+  });
+
+  it('quita los límites de fecha cuando se vacían los campos', async () => {
+    renderDashboard();
+
+    await screen.findByRole('heading', { level: 1, name: 'Hola, Ana' });
+    const desde = screen.getByLabelText('Desde');
+    const hasta = screen.getByLabelText('Hasta');
+
+    fireEvent.change(desde, { target: { value: '' } });
+    expect(hasta).not.toHaveAttribute('min');
+
+    fireEvent.change(hasta, { target: { value: '' } });
+    expect(desde).not.toHaveAttribute('max');
+  });
+
+  it('ignora un fallo de carga si el panel se desmonta antes', async () => {
+    let rejectProducts!: (reason?: unknown) => void;
+    mocks.listProducts.mockReturnValue(
+      new Promise<Paginated<Product>>((_resolve, fail) => {
+        rejectProducts = fail;
+      }),
+    );
+
+    const { unmount } = render(<DashboardPage user={ADMIN} onNavigate={vi.fn()} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    unmount();
+
+    await act(async () => {
+      rejectProducts(new Error('caída'));
+      await Promise.resolve();
+    });
+
+    expect(mocks.listProducts).toHaveBeenCalledTimes(1);
   });
 });

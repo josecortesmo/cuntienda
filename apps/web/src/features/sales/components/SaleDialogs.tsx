@@ -4,7 +4,7 @@ import { formatDateTime, formatMoney } from '../../../shared/utils';
 import { maskNote } from '../../../shared/input';
 import { countUnits } from '../model/summary';
 import { paymentMethodLabel } from '../model/payment';
-import type { PaymentMethod, Sale, SaleItem } from '../../../shared/types';
+import type { PaymentMethod, Sale, SaleItem, SaleListItem } from '../../../shared/types';
 import type { CartLine } from './NewSalePanel';
 
 const VOID_REASON_MAX = 200;
@@ -37,9 +37,9 @@ export function SaleDialogs({
   total: number;
   paymentMethod: PaymentMethod;
   note: string;
-  voiding: { createdAt: string; total: string } | null;
+  voiding: SaleListItem | null;
   onCloseVoid: () => void;
-  onConfirmVoid: () => void;
+  onConfirmVoid: (sale: SaleListItem) => void;
   voidReason: string;
   onVoidReasonChange: (value: string) => void;
   voidBusy: boolean;
@@ -57,7 +57,7 @@ export function SaleDialogs({
           footer={
             <>
               <button type="button" className="btn btn-ghost" onClick={onCloseVoid}>Cancelar</button>
-              <Button variant="danger" loading={voidBusy} onClick={() => void onConfirmVoid()}>
+              <Button variant="danger" loading={voidBusy} onClick={() => onConfirmVoid(voiding)}>
                 Anular venta
               </Button>
             </>
@@ -172,13 +172,13 @@ export function SaleDialogs({
               <tbody>
                 {detail.items.map((item) => (
                   <tr key={item.id}>
-                    <td>
+                    <td data-label="Producto">
                       <p className="list-title">{item.productName}</p>
                       <p className="muted small">SKU {item.productSku}</p>
                     </td>
-                    <td className="num">{item.quantity}</td>
-                    <td className="num">{formatMoney(item.unitPrice)}</td>
-                    <td className="num">{formatMoney(item.subtotal)}</td>
+                    <td className="num" data-label="Cantidad">{item.quantity}</td>
+                    <td className="num" data-label="Precio unit.">{formatMoney(item.unitPrice)}</td>
+                    <td className="num" data-label="Subtotal">{formatMoney(item.subtotal)}</td>
                   </tr>
                 ))}
               </tbody>

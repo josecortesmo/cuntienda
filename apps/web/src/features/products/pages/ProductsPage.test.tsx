@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/http';
@@ -283,6 +283,151 @@ describe('ProductsPage', () => {
 
     await waitFor(() => expect(mocks.deactivate).toHaveBeenCalledWith('p1'));
     expect(screen.queryByRole('dialog', { name: 'Desactivar producto' })).not.toBeInTheDocument();
+  });
+
+  it('mantiene el diálogo de desactivación y muestra el error de API', async () => {
+    mocks.list.mockResolvedValue({
+      data: [product],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+    mocks.deactivate.mockRejectedValue(new ApiError(409, 'No se puede desactivar este producto.'));
+
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Desactivar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Desactivar producto' });
+    await user.click(within(dialog).getByRole('button', { name: 'Desactivar' }));
+
+    expect(await screen.findByText('No se puede desactivar este producto.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Desactivar producto' })).toBeInTheDocument();
+  });
+
+  it('usa el mensaje general si desactivar falla con un error no HTTP', async () => {
+    mocks.list.mockResolvedValue({
+      data: [product],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+    mocks.deactivate.mockRejectedValue(new Error('caída'));
+
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Desactivar' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Desactivar producto' })).getByRole('button', { name: 'Desactivar' }));
+
+    expect(await screen.findByText('No se pudo desactivar')).toBeInTheDocument();
+  });
+
+  it('cierra el diálogo de desactivación sin llamar a la API', async () => {
+    mocks.list.mockResolvedValue({
+      data: [product],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Desactivar' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Desactivar producto' })).getByRole('button', { name: 'Cancelar' }));
+
+    expect(mocks.deactivate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Desactivar producto' })).not.toBeInTheDocument();
+  });
+
+  it('mantiene el diálogo de reactivación y muestra el error de API', async () => {
+    mocks.list.mockResolvedValue({
+      data: [{ ...product, isActive: false }],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+    mocks.update.mockRejectedValue(new ApiError(409, 'No se puede reactivar.'));
+
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Reactivar' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Reactivar producto' })).getByRole('button', { name: 'Reactivar' }));
+
+    expect(await screen.findByText('No se puede reactivar.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Reactivar producto' })).toBeInTheDocument();
+  });
+
+  it('usa el mensaje general si reactivar falla con un error no HTTP', async () => {
+    mocks.list.mockResolvedValue({
+      data: [{ ...product, isActive: false }],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+    mocks.update.mockRejectedValue(new Error('caída'));
+
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Reactivar' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Reactivar producto' })).getByRole('button', { name: 'Reactivar' }));
+
+    expect(await screen.findByText('No se pudo reactivar')).toBeInTheDocument();
+  });
+
+  it('cierra el diálogo de reactivación sin llamar a la API', async () => {
+    mocks.list.mockResolvedValue({
+      data: [{ ...product, isActive: false }],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Reactivar' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Reactivar producto' })).getByRole('button', { name: 'Cancelar' }));
+
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Reactivar producto' })).not.toBeInTheDocument();
+  });
+
+  it('usa el mensaje general si guardar falla con un error no HTTP', async () => {
+    mocks.list.mockResolvedValue({
+      data: [],
+      meta: { page: 1, limit: 20, total: 0, totalPages: 1 },
+    });
+    mocks.create.mockRejectedValue(new Error('caída'));
+
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /nuevo producto/i }));
+    await user.type(screen.getByLabelText(/SKU/), 'CAF-500');
+    await user.type(screen.getByLabelText(/Nombre/), 'Café molido 500 g');
+    await user.type(screen.getByLabelText(/Costo/), '8000');
+    await user.type(screen.getByLabelText(/Precio/), '12000');
+    await user.type(screen.getByLabelText(/^Stock(?! mínimo)/), '28');
+    await user.type(screen.getByLabelText(/Stock mínimo/), '5');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(await screen.findByText('No se pudo guardar el producto')).toBeInTheDocument();
+  });
+
+  it('omite la actualización del listado si el panel se desmonta durante la carga', async () => {
+    let resolveList!: (value: {
+      data: Product[];
+      meta: { page: number; limit: number; total: number; totalPages: number };
+    }) => void;
+    mocks.list.mockReturnValue(new Promise((resolve) => { resolveList = resolve; }));
+
+    const { unmount } = renderPage();
+    unmount();
+
+    await act(async () => {
+      resolveList({ data: [product], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } });
+    });
+
+    expect(mocks.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignora un fallo de carga si el panel se desmonta antes', async () => {
+    let rejectList!: (reason?: unknown) => void;
+    mocks.list.mockReturnValue(new Promise((_resolve, fail) => { rejectList = fail; }));
+
+    const { unmount } = renderPage();
+    unmount();
+
+    await act(async () => {
+      rejectList(new ApiError(503, 'Sin servicio'));
+    });
+
+    expect(mocks.list).toHaveBeenCalledTimes(1);
   });
 
 });

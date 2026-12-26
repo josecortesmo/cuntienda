@@ -14,7 +14,7 @@ const env = {
   VITE_PUBLIC_API_ORIGIN: apiOrigin,
 };
 
-function runNode(script, args = []) {
+function runNode(script, args) {
   const result = spawnSync(
     process.execPath,
     [path.join(webRoot, script), ...args],

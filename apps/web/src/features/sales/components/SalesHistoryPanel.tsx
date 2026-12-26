@@ -3,6 +3,7 @@ import { Button, EmptyState, FilterBar, SearchField, Spinner } from '../../../sh
 import { formatDateTime, formatMoney, formatNumber } from '../../../shared/utils';
 import { PAYMENT_OPTIONS, paymentMethodLabel } from '../model/payment';
 import { summarizeSaleProducts } from '../model/summary';
+import { TopProductsList } from './TopProductsList';
 import type {
   Indicators,
   PaymentMethod,
@@ -189,9 +190,9 @@ export function SalesHistoryPanel({
               <tbody>
                 {sales.map((sale) => (
                   <tr key={sale.id}>
-                    <td>{formatDateTime(sale.createdAt)}</td>
-                    <td>{sale.userName}</td>
-                    <td>
+                    <td data-label="Fecha">{formatDateTime(sale.createdAt)}</td>
+                    <td data-label="Vendedor">{sale.userName}</td>
+                    <td data-label="Productos">
                       <span
                         className="product-summary"
                         title={(saleItems[sale.id] ?? []).map((item) => `${item.productName} ×${item.quantity}`).join(', ')}
@@ -199,9 +200,9 @@ export function SalesHistoryPanel({
                         {summarizeSaleProducts(saleItems[sale.id] ?? [])}
                       </span>
                     </td>
-                    <td>{paymentMethodLabel(sale.paymentMethod)}</td>
-                    <td className="num">{formatMoney(sale.total)}</td>
-                    <td className="actions-col">
+                    <td data-label="Pago">{paymentMethodLabel(sale.paymentMethod)}</td>
+                    <td className="num" data-label="Total">{formatMoney(sale.total)}</td>
+                    <td className="actions-col" data-label="Detalle">
                       <button type="button" className="link-btn" onClick={() => onOpenDetail(sale.id)}>Ver</button>
                       <button type="button" className="link-btn danger" onClick={() => onVoid(sale)}>Anular</button>
                     </td>
@@ -225,20 +226,7 @@ export function SalesHistoryPanel({
             <h2>Más vendidos</h2>
             <span className="muted small">Últimos 30 días</span>
           </header>
-          <ul className="list">
-            {indicators.topProducts.map((item, index) => (
-              <li className="list-row" key={item.productId}>
-                <div className="row-inline">
-                  <span className="rank">{index + 1}</span>
-                  <div>
-                    <p className="list-title">{item.name}</p>
-                    <p className="muted small">{item.quantity} unidades</p>
-                  </div>
-                </div>
-                <strong>{formatMoney(item.amount)}</strong>
-              </li>
-            ))}
-          </ul>
+          <TopProductsList items={indicators.topProducts} />
         </section>
       )}
     </>

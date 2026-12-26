@@ -104,4 +104,15 @@ describe('UsersService', () => {
 
     expect(users.update).toHaveBeenCalledWith(actor.id, expect.objectContaining({ isActive: false }));
   });
+
+  it('desactiva un administrador cuando queda otro activo', async () => {
+    users.findById.mockResolvedValueOnce(userEntity());
+    users.isAdmin.mockResolvedValueOnce(true);
+    users.countActiveAdminsExcluding.mockResolvedValueOnce(1);
+    users.update.mockResolvedValueOnce(userEntity({ isActive: false }));
+
+    await service.deactivate(actor.id, '99999999-9999-4999-8999-999999999999');
+
+    expect(users.update).toHaveBeenCalledWith(actor.id, expect.objectContaining({ isActive: false }));
+  });
 });

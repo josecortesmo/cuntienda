@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactElement, type ReactNode } from 'react';
 import { Button, IconButton, type ButtonVariant } from './actions';
+import { Icon } from './icons';
 
 /* ---------- Dialog · Elizabeth ---------- */
 export function Dialog({
@@ -60,7 +61,7 @@ export function Dialog({
       >
         <header className="modal-head">
           <h2 id={titleId}>{title}</h2>
-          <IconButton label="Cerrar" onClick={onClose}>✕</IconButton>
+          <IconButton label="Cerrar" onClick={onClose}><Icon name="close" /></IconButton>
         </header>
         <div className="modal-body">{children}</div>
         {footer && <footer className="modal-foot">{footer}</footer>}

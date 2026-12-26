@@ -202,4 +202,99 @@ describe('PrismaSaleRepository', () => {
     expect(result.top).toEqual([]);
     expect(result.series).toEqual([]);
   });
+
+  it('incluye el codigo de devolucion al buscar una venta anulada', async () => {
+    prisma.sale.findUnique.mockResolvedValueOnce(saleRow({ refund: { number: 7 } }));
+
+    const sale = await repo.findById(saleRow().id);
+
+    expect(sale?.voided).toBe(true);
+    expect(sale?.refundCode).toBe('DEV-000007');
+  });
+
+  it('aplica busqueda y rango de fechas en el listado', async () => {
+    prisma.sale.count.mockResolvedValueOnce(1);
+    prisma.sale.aggregate.mockResolvedValueOnce({
+      _sum: { total: new Prisma.Decimal('1500.00') },
+    });
+    prisma.sale.findMany.mockResolvedValueOnce([{ ...saleRow(), _count: { items: 1 } }]);
+    prisma.sale.groupBy.mockResolvedValueOnce([
+      { paymentMethod: 'CASH', _sum: { total: null }, _count: { _all: 0 } },
+    ]);
+
+    const result = await repo.list({
+      page: 1,
+      limit: 20,
+      search: 'cafe',
+      from: new Date('2026-12-01'),
+      to: new Date('2026-12-31'),
+    });
+
+    expect(prisma.sale.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: expect.any(Array),
+          createdAt: { gte: new Date('2026-12-01'), lte: new Date('2026-12-31') },
+        }),
+      }),
+    );
+    expect(result.paymentTotals[0].amount.format()).toBe('0.00');
+  });
+
+  it('aplica solo el limite inferior si no se envia fecha final', async () => {
+    prisma.sale.count.mockResolvedValueOnce(0);
+    prisma.sale.aggregate.mockResolvedValueOnce({ _sum: { total: null } });
+    prisma.sale.findMany.mockResolvedValueOnce([]);
+    prisma.sale.groupBy.mockResolvedValueOnce([]);
+
+    await repo.list({ page: 1, limit: 20, from: new Date('2026-12-01') });
+
+    expect(prisma.sale.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: { gte: new Date('2026-12-01') } }),
+      }),
+    );
+  });
+
+  it('aplica solo el limite superior si no se envia fecha inicial', async () => {
+    prisma.sale.count.mockResolvedValueOnce(0);
+    prisma.sale.aggregate.mockResolvedValueOnce({ _sum: { total: null } });
+    prisma.sale.findMany.mockResolvedValueOnce([]);
+    prisma.sale.groupBy.mockResolvedValueOnce([]);
+
+    await repo.list({ page: 1, limit: 20, to: new Date('2026-12-31') });
+
+    expect(prisma.sale.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: { lte: new Date('2026-12-31') } }),
+      }),
+    );
+  });
+
+  it('tolera agregados incompletos en los indicadores', async () => {
+    prisma.sale.aggregate.mockResolvedValueOnce({ _sum: { total: null } });
+    prisma.saleItem.groupBy.mockResolvedValueOnce([
+      { productId: 'producto-sin-nombre', _sum: { quantity: null, subtotal: null } },
+    ]);
+    prisma.product.findMany.mockResolvedValueOnce([]);
+    prisma.refund.aggregate.mockResolvedValueOnce({ _sum: { total: null } });
+    prisma.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+
+    const result = await repo.indicators({
+      from: new Date('2026-12-01'),
+      to: new Date('2026-12-31'),
+      groupBy: 'day',
+      topLimit: 5,
+    });
+
+    expect(result.count).toBe(0);
+    expect(result.voidedCount).toBe(0);
+    expect(result.costAmount.format()).toBe('0.00');
+    expect(result.top[0].name).toBe('');
+    expect(result.top[0].quantity).toBe(0);
+    expect(result.top[0].amount.format()).toBe('0.00');
+  });
 });

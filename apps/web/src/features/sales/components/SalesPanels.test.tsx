@@ -95,8 +95,8 @@ describe('NewSalePanel', () => {
 
     expect(onSearchChange).toHaveBeenCalledWith('jam');
     expect(onAddToCart).toHaveBeenCalledWith(PRODUCT);
-    expect(onStepQuantity).toHaveBeenNthCalledWith(1, PRODUCT.id, -1);
-    expect(onStepQuantity).toHaveBeenNthCalledWith(2, PRODUCT.id, 1);
+    expect(onStepQuantity).toHaveBeenNthCalledWith(1, { product: PRODUCT, quantity: 2 }, -1);
+    expect(onStepQuantity).toHaveBeenNthCalledWith(2, { product: PRODUCT, quantity: 2 }, 1);
     expect(onCommitQuantity).toHaveBeenCalledWith(PRODUCT.id);
     expect(onRemoveLine).toHaveBeenCalledWith(PRODUCT.id);
     expect(onPaymentMethodChange).toHaveBeenCalledWith('TRANSFER');

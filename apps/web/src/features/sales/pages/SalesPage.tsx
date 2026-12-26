@@ -131,15 +131,13 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
     setQuantity(productId, parsed);
   }
 
-  function stepQuantity(productId: string, delta: number): void {
-    const line = cart.find((item) => item.product.id === productId);
-    if (!line) return;
+  function stepQuantity(line: CartLine, delta: number): void {
     const base =
-      quantityDraft?.productId === productId
+      quantityDraft?.productId === line.product.id
         ? Number(quantityDraft.value) || line.quantity
         : line.quantity;
     setQuantityDraft(null);
-    setQuantity(productId, base + delta);
+    setQuantity(line.product.id, base + delta);
   }
 
   const total = cart.reduce((sum, line) => sum + Number(line.product.price) * line.quantity, 0);
@@ -205,12 +203,11 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
     setVoiding(sale);
   }
 
-  async function confirmVoid(): Promise<void> {
-    if (!voiding) return;
+  async function confirmVoid(target: SaleListItem): Promise<void> {
     setVoidBusy(true);
     setVoidError(null);
     try {
-      const result = await salesApi.voidSale(voiding.id, voidReason);
+      const result = await salesApi.voidSale(target.id, voidReason);
       notify('success', `Venta anulada (${result.code}).`);
       setVoiding(null);
       setHistoryReloadKey((key) => key + 1);
@@ -370,7 +367,7 @@ export function SalesPage({ user }: { user: AuthUser }): ReactElement {
         note={note}
         voiding={voiding}
         onCloseVoid={() => setVoiding(null)}
-        onConfirmVoid={() => { void confirmVoid(); }}
+        onConfirmVoid={(sale) => { void confirmVoid(sale); }}
         voidReason={voidReason}
         onVoidReasonChange={setVoidReason}
         voidBusy={voidBusy}

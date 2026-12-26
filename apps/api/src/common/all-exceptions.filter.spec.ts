@@ -39,6 +39,20 @@ describe('AllExceptionsFilter', () => {
     expect(response.status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Error interno' }));
   });
+
+  it('conserva la respuesta sin message y usa Error si el estado no esta mapeado', () => {
+    const { response, host: argumentsHost } = host();
+    new AllExceptionsFilter().catch(new HttpException({ detail: 'sin message' }, 599), argumentsHost);
+
+    expect(response.status).toHaveBeenCalledWith(599);
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 599,
+        error: 'Error',
+        message: { detail: 'sin message' },
+      }),
+    );
+  });
 });
 
 describe('AllExceptionsFilter con errores de dominio', () => {

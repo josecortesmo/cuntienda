@@ -124,4 +124,13 @@ describe('ProductsService', () => {
     products.findById.mockResolvedValueOnce(null);
     await expect(service.deactivate('no-existe', actor.id)).rejects.toBeInstanceOf(NotFoundError);
   });
+
+  it('no consulta duplicados si el SKU no cambia', async () => {
+    products.findById.mockResolvedValueOnce(productEntity());
+    products.update.mockResolvedValueOnce(productEntity());
+
+    await service.update(productEntity().id, { sku: productEntity().sku }, actor.id);
+
+    expect(products.findBySku).not.toHaveBeenCalled();
+  });
 });

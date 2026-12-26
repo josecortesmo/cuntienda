@@ -116,11 +116,11 @@ export function ProductStatusDialogs({
 }: {
   deleting: Product | null;
   deletingBusy: boolean;
-  onConfirmDeactivate: () => void;
+  onConfirmDeactivate: (target: Product) => void;
   onCloseDeactivate: () => void;
   reactivating: Product | null;
   reactivatingBusy: boolean;
-  onConfirmReactivate: () => void;
+  onConfirmReactivate: (target: Product) => void;
   onCloseReactivate: () => void;
 }): ReactElement {
   return (
@@ -136,7 +136,7 @@ export function ProductStatusDialogs({
           }
           confirmLabel="Desactivar"
           loading={deletingBusy}
-          onConfirm={onConfirmDeactivate}
+          onConfirm={() => onConfirmDeactivate(deleting)}
           onClose={onCloseDeactivate}
         />
       )}
@@ -152,7 +152,7 @@ export function ProductStatusDialogs({
           confirmLabel="Reactivar"
           confirmVariant="primary"
           loading={reactivatingBusy}
-          onConfirm={onConfirmReactivate}
+          onConfirm={() => onConfirmReactivate(reactivating)}
           onClose={onCloseReactivate}
         />
       )}

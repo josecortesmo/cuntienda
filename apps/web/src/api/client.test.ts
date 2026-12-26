@@ -306,4 +306,21 @@ describe('Cliente HTTP - autenticacion y seguridad', () => {
       localStorage.setItem('cuntienda.session.token', 'jwt-a');
     }
   });
+
+  it('normaliza el origen público aunque termine en barras', async () => {
+    vi.stubEnv('VITE_PUBLIC_API_ORIGIN', 'https://api.cuntienda.test///');
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { status: 'ok' }));
+    vi.resetModules();
+    try {
+      const { request } = await import('../shared/api/http');
+      await request('/api/health', { auth: false });
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.cuntienda.test/api/health',
+        expect.objectContaining({ method: 'GET' }),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
 });

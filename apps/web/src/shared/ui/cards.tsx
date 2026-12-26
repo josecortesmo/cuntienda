@@ -96,7 +96,7 @@ export function ChartPanel({
   const max = Math.max(1, ...points.map((point) => point.value));
   const total = points.reduce((sum, point) => sum + point.value, 0);
   const compact = new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 });
-  const axisLabel = (value: number): string => (value === 0 ? '$ 0' : `$ ${compact.format(value)}`);
+  const axisLabel = (value: number): string => `$ ${compact.format(value)}`;
 
   return (
     <div className="chart-wrap">
