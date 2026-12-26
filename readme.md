@@ -777,6 +777,8 @@ destinados a un entorno controlado, no a exposición pública.
 - [Plan de pruebas](documentation/backend/TEST-PLAN.md).
 - [Política de seguridad](documentation/backend/SECURITY-POLICY.md).
 - [Alineación ISO](documentation/backend/ISO-COMPLIANCE.md).
+- [Diagramas UML](documentation/uml/diagramas.md).
+- [Reporte métrico](documentation/metrics-report.md).
 - [Pruebas API](documentation/backend/E2E-API.md).
 - [Arquitectura Docker](documentation/docker-architecture.md).
 - [Evidencias E2E](documentation/E2E.md).
