@@ -93,3 +93,10 @@ Desktop.ini
 
 # Artefactos del navegador automatizado (Playwright MCP)
 .playwright-mcp/
+
+# Artefactos descargables desde el repositorio
+# El APK se versiona directo y el instalador .exe mediante Git LFS
+# (supera el limite de 100 MB por archivo de Git).
+!artifacts/
+!artifacts/*.apk
+!artifacts/*.exe

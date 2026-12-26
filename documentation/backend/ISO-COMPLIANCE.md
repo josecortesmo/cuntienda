@@ -16,9 +16,9 @@
 | Arquitectura | Monorepo multiaplicación |
 | Plataformas | Web, Android y Windows |
 | Evaluación inicial | 2026-12-05 |
-| Última actualización | 2026-12-08 |
-| Rama de integración | feature/cristian-hernandez |
-| Estado | Evaluación académica en desarrollo |
+| Última actualización | 2026-12-26 |
+| Rama de integración | la-rama-de-angel (integración a develop) |
+| Estado | Implementado y verificado localmente; evaluación académica vigente en la Parte V |
 
 ## Metodología
 
@@ -768,3 +768,99 @@ de las normas ISO.
 - [Contratos de API](API-ENDPOINTS.md).
 - [Modelo de datos](DATABASE-MODEL.md).
 - [SonarQube y resultados de calidad](../sonarqube.md).
+- [Reporte métrico](../metrics-report.md).
+- [Diagramas UML](../uml/diagramas.md).
+
+---
+
+# Parte V — Estado actual (2026-12-26)
+
+Las Partes I a IV conservan el registro histórico. Esta parte resume la
+evidencia vigente tras completar las funcionalidades, las pruebas y el
+análisis de calidad.
+
+## 24. Resumen de evidencias actuales
+
+| Hecho verificado | Resultado |
+|---|---|
+| Módulos funcionales | Auth (JWT + Argon2), usuarios, productos, ventas, devoluciones, auditoría, indicadores, health |
+| Aplicaciones funcionales | Web (React/Vite), Android (Capacitor + APK debug), Windows (Electron + instalador NSIS) |
+| Pruebas automatizadas | Web 342, API 184, Android 5, Windows 17 (548 en total) |
+| Cobertura | 100 % en líneas, ramas y funciones en las 4 aplicaciones |
+| SonarQube | 4 Quality Gates aprobados; 0 bugs, 0 vulnerabilidades, 0 code smells, 0 % duplicación |
+| Código nuevo | Cobertura 100 %; 0 líneas y 0 condiciones sin cubrir |
+| Integración continua | Workflow `ci.yml` (jobs `api` y `clients`); ejecución local verificada, ejecución remota pendiente |
+| Documentación | README con arquitectura e instalación, UML, modelo de datos, endpoints, plan de pruebas, E2E, reporte métrico |
+| Seguridad | Helmet, CORS, JWT obligatorio (≥32 caracteres), Argon2, validación con `ValidationPipe`, CSP y sandbox en Electron, `.env` excluido de Git, `npm audit` en CI |
+| Evidencias gráficas | `documentation/evidence/` (web responsive y escritorio) |
+
+## 25. ISO 9001 — Gestión de la calidad
+
+| Cláusula | Evidencia vigente | Estado |
+|---|---|---|
+| 4.1–4.3 Contexto y alcance | `functional-requirements.md`, `readme.md` §1–2 | Cumple |
+| 5.2 Política de calidad | Objetivos de calidad en `QUALITY-PLAN.md`; calidad como prioridad en el proyecto | Parcial |
+| 6.1 Riesgos | Riesgos técnicos en `E2E.md` §15.4 y `SECURITY-POLICY.md` | Parcial |
+| 6.2 Objetivos medibles | `QUALITY-PLAN.md`, resultados en `metrics-report.md` | Cumple |
+| 7.5 Información documentada | `documentation/`, README, Git y Pull Requests | Cumple |
+| 8.2 Requisitos del cliente | `functional-requirements.md` y casos de uso | Cumple |
+| 8.3 Diseño y desarrollo | `ARCHITECTURE.md`, `docker-architecture.md`, `uml/diagramas.md` | Cumple |
+| 8.5 Producción y provisión | `docker-compose*.yml`, `scripts/` | Cumple |
+| 9.1 Seguimiento y medición | SonarQube, cobertura, pruebas automatizadas, reporte métrico | Cumple |
+| 10.2 No conformidades y acción correctiva | Correcciones registradas en `E2E.md` §15 y §18.2, y en este documento | Cumple |
+
+Pendiente: auditoría interna formal y registro de no conformidades como proceso.
+
+## 26. ISO/IEC 27001 — Seguridad de la información
+
+| Control | Evidencia vigente | Estado |
+|---|---|---|
+| A.5.1 Políticas de seguridad | `SECURITY-POLICY.md` | Cumple |
+| A.5.9 Inventario de activos | `docker-architecture.md`, repositorio, documentación | Cumple |
+| A.5.15 Control de acceso | JWT + roles ADMIN/CASHIER; `JwtAuthGuard` y `RolesGuard` | Cumple |
+| A.8.2 Acceso privilegiado | Endpoints de usuarios restringidos a ADMIN | Cumple |
+| A.8.8 Gestión de vulnerabilidades | `npm audit` en CI (no bloqueante) y SonarQube (0 vulnerabilidades) | Parcial |
+| A.8.9 Configuración segura | `.env.example`, CORS restringido, Helmet, HSTS pendiente de HTTPS | Parcial |
+| A.8.12 Prevención de fuga de datos | `.gitignore`, secretos fuera de Git, CSP en Electron | Cumple |
+| A.8.13 Copias de seguridad | Sin evidencia de restauración | Pendiente |
+| A.8.15 Registro de eventos | Módulo `audit` y logging con `x-correlation-id` | Cumple |
+| A.8.16 Monitoreo | `/api/health` y healthchecks de contenedores | Cumple |
+| A.8.24 Criptografía | Argon2id para contraseñas y JWT firmado | Cumple |
+| A.8.25 Ciclo de vida seguro | Ramas, Pull Requests y CI | Parcial |
+| A.8.28 Codificación segura | ESLint, SonarQube, validación de DTOs, `ValidationPipe` | Cumple |
+| A.8.32 Gestión de cambios | Git, ramas y PRs | Cumple |
+| A.6 Concientización | Documentación de seguridad del proyecto | Parcial |
+
+Pendiente: HTTPS en producción, respaldos probados y firma de instaladores.
+
+## 27. ISO/IEC 25010 — Calidad del producto
+
+| Característica | Evidencia vigente | Estado |
+|---|---|---|
+| Adecuación funcional | Módulos completos (auth, usuarios, productos, ventas, devoluciones, indicadores); 24 endpoints; 548 pruebas | Cumple |
+| Eficiencia de desempeño | Consultas optimizadas (`LEFT JOIN`, índices `pg_trgm` en migración), compilación Vite ~1,5 s; sin pruebas de carga | Parcial |
+| Compatibilidad | Web, Android y Windows consumen la misma API; responsive 390/768/1440 | Cumple |
+| Usabilidad | Interfaz uniforme, accesibilidad (aria, foco, touch 44 px), iconografía consistente | Cumple |
+| Fiabilidad | Healthchecks, manejo de errores de dominio, transacciones de venta y anulación | Cumple |
+| Seguridad | Ver ISO 27001 | Cumple |
+| Mantenibilidad | Arquitectura hexagonal + features, TypeScript estricto, 0 code smells, 0 % duplicación, cobertura 100 % | Cumple |
+| Portabilidad | Instalador NSIS Windows y APK debug Android; Docker Compose | Cumple |
+
+## 28. ISO/IEC 29119 — Pruebas de software
+
+| Proceso | Evidencia vigente | Estado |
+|---|---|---|
+| Planificación de pruebas | `documentation/backend/TEST-PLAN.md` | Cumple |
+| Diseño de casos | Pruebas unitarias y de integración por app; casos E2E en `E2E.md` | Cumple |
+| Ejecución de pruebas | Vitest (web), Jest (API), Node test runner (Android/Windows), Playwright (escritorio) | Cumple |
+| Informe de resultados | `documentation/E2E.md`, reporte métrico y cobertura LCOV | Cumple |
+| Trazabilidad | Requerimientos → módulos → pruebas → evidencias | Parcial |
+| Automatización y CI | 548 pruebas, cobertura 100 %; CI configurado, ejecución remota pendiente | Cumple / parcial |
+
+## 29. Conclusión de la evaluación actual
+
+El proyecto cumple los criterios evaluados en las cuatro normas con evidencia
+verificable local: funcionalidad completa en tres entornos, pruebas y cobertura
+100 %, análisis estático sin incidencias y documentación trazable. Las brechas
+residuales son: HTTPS y respaldos en producción, firma del instalador, auditoría
+interna formal y ejecución remota de CI.
