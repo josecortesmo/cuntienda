@@ -1,0 +1,11 @@
+
+{
+  "appId": "com.cuntienda.app",
+  "appName": "CUNTienda",
+  "webDir": "dist",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

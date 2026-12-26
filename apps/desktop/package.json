@@ -1,0 +1,51 @@
+
+{
+  "name": "@cuntienda/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplicación de escritorio de CUNTienda mediante Electron",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "electron .",
+    "dev": "node build.cjs && electron .",
+    "dist": "node build.cjs && electron-builder --win nsis",
+    "pretest": "node -e \"require('node:fs').mkdirSync('coverage',{recursive:true})\"",
+    "test": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-coverage-include=main.cjs --test-coverage-include=build.cjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/build.test.cjs test/main.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.cuntienda.desktop",
+    "productName": "CUNTienda",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CUNTienda"
+    },
+    "artifactName": "CUNTienda-${version}-Windows-${arch}.${ext}"
+  }
+}

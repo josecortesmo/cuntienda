@@ -1,0 +1,22 @@
+
+{
+  "name": "@cuntienda/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplicación Android de CUNTienda mediante Capacitor",
+  "scripts": {
+    "build": "node build.cjs",
+    "sync": "node build.cjs && cap sync android",
+    "open": "cap open android",
+    "dev": "node build.cjs && cap sync android && cap open android",
+    "pretest": "node -e \"require('node:fs').mkdirSync('coverage',{recursive:true})\"",
+    "test": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-coverage-include=build.cjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/build.test.cjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

@@ -1,0 +1,9 @@
+# Shell scripts run inside Linux containers: force LF to avoid CRLF breakage on Windows.
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.conf text eol=lf
+
+apps/mobile/android/gradlew text eol=lf
