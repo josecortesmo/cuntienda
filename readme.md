@@ -784,15 +784,6 @@ destinados a un entorno controlado, no a exposición pública.
 - [Android](apps/mobile/README.md).
 - [Windows](apps/desktop/README.md).
 
-## 17. Siguientes pasos
-
-1. Aplicar la migración de índices de rendimiento en los ambientes.
-2. Definir icono propio y firma del instalador de Windows.
-3. Ejecutar E2E de la app Android en dispositivo o emulador.
-4. Consolidar el despliegue definitivo (producción/HTTPS).
-5. Revisar vulnerabilidades de dependencias de desarrollo.
-6. Completar la documentación académica.
-
 ---
 
 CUNTienda — Proyecto académico de Calidad de Software.
