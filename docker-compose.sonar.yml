@@ -1,0 +1,76 @@
+
+# CUNTienda - Infraestructura de calidad de software
+# SonarQube Community Build + PostgreSQL
+#
+# Entorno independiente de la aplicacion comercial.
+#
+# Iniciar:
+# docker compose --env-file .env.sonar -f docker-compose.sonar.yml up -d
+#
+# Detener:
+# docker compose --env-file .env.sonar -f docker-compose.sonar.yml stop
+
+name: cuntienda-quality
+
+services:
+  # Base de datos exclusiva de SonarQube
+  sonar-db:
+    image: postgres:16-alpine
+    container_name: cuntienda-sonar-db
+    restart: "no"
+
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:?SONAR_DB_PASSWORD requerido}
+      POSTGRES_DB: sonar
+
+    volumes:
+      - sonar_pgdata:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonar -d sonar"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Servidor de analisis estatico
+  sonarqube:
+    image: sonarqube:26.11.0.134175-community
+    container_name: cuntienda-sonarqube
+    restart: "no"
+
+    depends_on:
+      sonar-db:
+        condition: service_healthy
+
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD:?SONAR_DB_PASSWORD requerido}
+
+    ports:
+      - "127.0.0.1:9000:9000"
+
+    ulimits:
+      nofile:
+        soft: 131072
+        hard: 131072
+      nproc: 8192
+
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+
+volumes:
+  sonar_pgdata:
+    name: cuntienda_sonar_pgdata
+
+  sonar_data:
+    name: cuntienda_sonar_data
+
+  sonar_extensions:
+    name: cuntienda_sonar_extensions
+
+  sonar_logs:
+    name: cuntienda_sonar_logs

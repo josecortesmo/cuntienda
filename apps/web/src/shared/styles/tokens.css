@@ -1,0 +1,59 @@
+/*
+ * CUNTienda · Design tokens (fuente única)
+ * Dirección: obsidiana + oro (lujo futurista, luz cálida y vidrio esmerilado).
+ * Web, Android (Capacitor) y Windows (Electron) compilan estos mismos tokens.
+ */
+
+:root {
+  /* Superficies */
+  --bg: #070503;
+  --bg-2: #0b0804;
+  --surface: #14100a;
+  --surface-2: #1b150c;
+  --surface-3: #241c10;
+  --line: rgba(255, 205, 110, 0.14);
+  --line-strong: rgba(255, 209, 120, 0.3);
+
+  /* Texto */
+  --fg: #fff8e7;
+  --fg-soft: #e7d9ba;
+  --muted: #a39275;
+
+  /* Marca (variables históricas --gold* portan el acento dorado) */
+  --gold: #f2c14e;
+  --gold-2: #ffe9a8;
+  --gold-3: #b8862b;
+  --gold-soft: rgba(242, 193, 78, 0.13);
+  --on-gold: #1a1203;
+  --gradient-gold: linear-gradient(135deg, #fff3c4 0%, #f5c95a 42%, #c48a2a 100%);
+
+  /* Acentos */
+  --violet: #d69434;
+  --pink: #ffb050;
+  --glass: rgba(26, 20, 10, 0.62);
+  --glass-strong: rgba(18, 14, 7, 0.85);
+  --glow: 0 0 28px rgba(242, 193, 78, 0.28);
+
+  /* Estados */
+  --ok: #5be3a4;
+  --ok-soft: rgba(91, 227, 164, 0.12);
+  --bad: #ff7187;
+  --bad-soft: rgba(255, 113, 135, 0.12);
+  --warn: #ffd166;
+  --warn-soft: rgba(255, 209, 102, 0.12);
+
+  /* Forma */
+  --radius-sm: 12px;
+  --radius: 18px;
+  --radius-lg: 26px;
+  --shadow: 0 30px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(242, 193, 78, 0.06);
+  --inset: inset 0 1px 0 rgba(255, 240, 200, 0.07);
+
+  /* Tipografía y táctil */
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', ui-sans-serif, system-ui, -apple-system,
+    Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --touch-target: 44px;
+
+  color-scheme: dark;
+}

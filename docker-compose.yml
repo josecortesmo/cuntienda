@@ -1,0 +1,122 @@
+
+# CUNTienda - Desarrollo local (Docker Compose)
+#
+# Arquitectura monorepo multiaplicacion:
+# - Web: React + Vite.
+# - API: NestJS + Prisma.
+# - Base de datos: PostgreSQL.
+# - Movil: Capacitor, compilado desde el host.
+# - Escritorio: Electron, compilado desde el host.
+#
+# Iniciar todos los servicios:
+# docker compose up -d --build
+#
+# Iniciar solamente el backend y la base de datos:
+# docker compose up -d db api
+
+name: cuntienda
+
+services:
+  # Base de datos PostgreSQL
+  db:
+    image: postgres:16-alpine
+    container_name: cuntienda-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-cuntienda}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
+      POSTGRES_DB: ${DB_NAME:-cuntienda}
+    ports:
+      - "${DB_PORT:-5435}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DB_USER:-cuntienda} -d ${DB_NAME:-cuntienda}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend NestJS
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+      target: development
+    container_name: cuntienda-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://${DB_USER:-cuntienda}:${DB_PASSWORD:-change-me}@db:5432/${DB_NAME:-cuntienda}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET requerido en el archivo .env}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5180}
+    ports:
+      - "${API_PORT:-3100}:3000"
+    volumes:
+      - ./apps/api:/app
+      - api_node_modules:/app/node_modules
+      - api_dist:/app/dist
+      - ./scripts/docker-ensure-deps.sh:/usr/local/bin/docker-ensure-deps.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>r.ok?r.json():Promise.reject()).then(b=>process.exit(b.status==='ok'&&b.api==='up'&&b.db==='up'?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    command:
+      [
+        "sh",
+        "-c",
+        "sh /usr/local/bin/docker-ensure-deps.sh && npx prisma migrate deploy && rm -rf dist/* tsconfig.tsbuildinfo && npm run start:dev",
+      ]
+
+  # Aplicacion web React + Vite
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      target: development
+    container_name: cuntienda-web
+    restart: unless-stopped
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+      VITE_API_URL: http://api:3000
+    ports:
+      - "${WEB_PORT:-5180}:5180"
+    volumes:
+      - ./apps/web:/app
+      - web_node_modules:/app/node_modules
+      - ./scripts/docker-ensure-deps.sh:/usr/local/bin/docker-ensure-deps.sh:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    command:
+      [
+        "sh",
+        "-c",
+        "sh /usr/local/bin/docker-ensure-deps.sh && npm run dev -- --host 0.0.0.0 --port 5180",
+      ]
+
+volumes:
+  pgdata:
+    name: cuntienda_pgdata
+  api_node_modules:
+    name: cuntienda_api_node_modules
+  api_dist:
+    name: cuntienda_api_dist
+  web_node_modules:
+    name: cuntienda_web_node_modules

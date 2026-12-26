@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["jest", "node"],
+    "rootDir": "."
+  },
+  "include": ["src/**/*", "test/**/*"]
+}

@@ -1,0 +1,95 @@
+
+# ==========================================
+# CUNTienda - Git exclusions
+# Monorepo multiaplicacion
+# ==========================================
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+out/
+release/
+*.tsbuildinfo
+
+# Mobile - Capacitor
+android/
+!/apps/mobile/android/
+ios/
+
+# Android generated files
+.gradle/
+.cxx/
+.externalNativeBuild/
+local.properties
+*.apk
+*.aab
+*.aar
+*.ap_
+*.dex
+*.class
+*.hprof
+
+# Legacy Expo / React Native
+.expo/
+.expo-shared/
+web-build/
+
+# Signing credentials
+*.jks
+*.keystore
+*.mobileprovision
+*.p12
+*.pfx
+keystore.properties
+key.properties
+
+# Electron - Windows installers
+apps/desktop/out/
+*.exe
+*.msi
+*.blockmap
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local Docker configuration
+/docker-compose.override.yml
+/docker-compose.override.yaml
+/compose.override.yml
+/compose.override.yaml
+
+# SonarQube and SonarScanner
+.scannerwork/
+.sonar/
+
+# Coverage and test artifacts
+coverage/
+test-results/
+playwright-report/
+
+# Logs
+*.log
+npm-debug.log*
+logs/
+.build-health-logs/
+
+# Editors and OS
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local tooling
+.governance/
+*.local
+
+# Artefactos del navegador automatizado (Playwright MCP)
+.playwright-mcp/

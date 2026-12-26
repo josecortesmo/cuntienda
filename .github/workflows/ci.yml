@@ -1,0 +1,165 @@
+
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Backend NestJS
+  api:
+    name: Backend - NestJS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: apps/api
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+
+      - name: Verificar versiones
+        run: |
+          node --version
+          npm --version
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar Prisma Client
+        run: npm run prisma:generate
+
+      - name: Auditar dependencias
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+      - name: Validar codigo con ESLint
+        run: npm run lint
+
+      - name: Ejecutar pruebas y generar cobertura
+        run: npm run test:cov -- --runInBand
+
+      - name: Guardar reporte de cobertura
+        uses: actions/upload-artifact@v6
+        with:
+          name: cobertura-backend
+          path: apps/api/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Compilar backend
+        run: npm run build
+
+  # Clientes multiplataforma
+  clients:
+    name: Clientes - Web, Android y Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26.14.0'
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/mobile/package-lock.json
+            apps/desktop/package-lock.json
+
+      - name: Configurar version de npm
+        run: npm install --global npm@12.2.3
+
+      - name: Verificar versiones
+        run: |
+          node --version
+          npm --version
+
+      # Aplicacion web
+      - name: Instalar dependencias web
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Auditar dependencias web
+        working-directory: apps/web
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+      - name: Compilar aplicacion web
+        working-directory: apps/web
+        run: npm run build
+
+      # Aplicacion Android
+      - name: Instalar dependencias Android
+        working-directory: apps/mobile
+        run: npm ci
+
+      - name: Auditar dependencias Android
+        working-directory: apps/mobile
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+      - name: Validar script Android
+        working-directory: apps/mobile
+        run: node --check build.cjs
+
+      - name: Compilar y sincronizar recursos Android
+        working-directory: apps/mobile
+        run: npm run sync
+
+      # Aplicacion Windows
+      - name: Instalar dependencias Electron
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Auditar dependencias Electron
+        working-directory: apps/desktop
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+      - name: Validar proceso principal Electron
+        working-directory: apps/desktop
+        run: node --check main.cjs
+
+      - name: Validar script de compilacion Electron
+        working-directory: apps/desktop
+        run: node --check build.cjs
+
+      - name: Compilar recursos de escritorio
+        working-directory: apps/desktop
+        run: npm run build
+
+      # Verificacion de compilaciones independientes
+      - name: Verificar artefactos de compilacion
+        shell: bash
+        run: |
+          set -e
+          test -f apps/web/dist/index.html
+          test -f apps/mobile/dist/index.html
+          test -f apps/mobile/android/app/src/main/assets/public/index.html
+          test -f apps/desktop/dist/index.html
+          echo "Compilaciones multiplataforma verificadas correctamente."
