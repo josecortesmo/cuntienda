@@ -1,5 +1,5 @@
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
-import { EmptyState, Select, Spinner, Alert } from '../../../shared/ui';
+import { Alert, EmptyState, Icon, Select, Spinner } from '../../../shared/ui';
 import { formatMoney } from '../../../shared/utils';
 import { maskNote } from '../../../shared/input';
 import { MAX_NOTE_LENGTH, MAX_QUANTITY } from '../model/validation';
@@ -40,7 +40,7 @@ export function NewSalePanel({
   onAddToCart: (product: Product) => void;
   onRemoveLine: (productId: string) => void;
   onCommitQuantity: (productId: string) => void;
-  onStepQuantity: (productId: string, delta: number) => void;
+  onStepQuantity: (line: CartLine, delta: number) => void;
   paymentMethod: PaymentMethod;
   onPaymentMethodChange: (method: PaymentMethod) => void;
   note: string;
@@ -131,10 +131,10 @@ export function NewSalePanel({
                   <div className="stepper">
                     <button
                       type="button"
-                      onClick={() => onStepQuantity(line.product.id, -1)}
+                      onClick={() => onStepQuantity(line, -1)}
                       aria-label={`Quitar una unidad de ${line.product.name}`}
                     >
-                      −
+                      <Icon name="remove" size={16} />
                     </button>
                     <input
                       type="text"
@@ -164,11 +164,11 @@ export function NewSalePanel({
                     />
                     <button
                       type="button"
-                      onClick={() => onStepQuantity(line.product.id, 1)}
+                      onClick={() => onStepQuantity(line, 1)}
                       disabled={line.quantity >= Math.min(MAX_QUANTITY, line.product.stock)}
                       aria-label={`Agregar una unidad de ${line.product.name}`}
                     >
-                      +
+                      <Icon name="add" size={16} />
                     </button>
                   </div>
                   <strong className="mono">{formatMoney(Number(line.product.price) * line.quantity)}</strong>
@@ -179,7 +179,7 @@ export function NewSalePanel({
                     aria-label={`Quitar ${line.product.name} de la venta`}
                     title="Quitar de la venta"
                   >
-                    ✕
+                    <Icon name="close" size={16} />
                   </button>
                 </div>
               </li>

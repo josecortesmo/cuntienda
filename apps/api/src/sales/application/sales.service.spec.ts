@@ -95,6 +95,15 @@ describe('SalesService', () => {
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it('propaga los errores no esperados del repositorio', async () => {
+    products.findForSale.mockResolvedValueOnce([saleProduct()]);
+    sales.create.mockRejectedValueOnce(new Error('base caida'));
+
+    await expect(
+      service.create({ items: [{ productId: saleProduct().id, quantity: 1 }] }, actor.id),
+    ).rejects.toThrow('base caida');
+  });
+
   it('lista ventas con totales', async () => {
     sales.list.mockResolvedValueOnce({
       data: [saleSummary()],
@@ -168,5 +177,110 @@ describe('SalesService', () => {
     expect(result.topProducts[0].name).toBe('Cafe 500 g');
     expect(result.series[0].amount).toBe('3000.00');
     expect(result.series[0].profit).toBe('1200.00');
+  });
+
+  it('usa cantidad cero si el catalogo devuelve un producto no solicitado', async () => {
+    products.findForSale.mockResolvedValueOnce([saleProduct({ id: 'producto-no-solicitado' })]);
+    sales.create.mockResolvedValueOnce(saleEntity({ total: Money.zero() }));
+
+    const result = await service.create(
+      { items: [{ productId: saleProduct().id, quantity: 1 }] },
+      actor.id,
+    );
+
+    expect(sales.create).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [expect.objectContaining({ quantity: 0 })] }),
+    );
+    expect(result.total).toBe('0.00');
+  });
+
+  it('usa paginacion por defecto y fechas opcionales en el listado', async () => {
+    sales.list.mockResolvedValueOnce({
+      data: [],
+      total: 0,
+      totalAmount: Money.zero(),
+      paymentTotals: [],
+    });
+
+    const result = await service.list({});
+
+    expect(sales.list).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, limit: 20, from: undefined, to: undefined }),
+    );
+    expect(result.meta).toEqual({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  });
+
+  it('envia las fechas especificadas al listado', async () => {
+    sales.list.mockResolvedValueOnce({
+      data: [],
+      total: 0,
+      totalAmount: Money.zero(),
+      paymentTotals: [],
+    });
+
+    await service.list({
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-31T23:59:59.000Z',
+    });
+
+    expect(sales.list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: new Date('2026-12-01T00:00:00.000Z'),
+        to: new Date('2026-12-31T23:59:59.000Z'),
+      }),
+    );
+  });
+
+  it('usa los valores por defecto de indicadores y margen cero sin ventas', async () => {
+    sales.indicators.mockResolvedValueOnce({
+      count: 0,
+      totalAmount: Money.zero(),
+      costAmount: Money.zero(),
+      profitAmount: Money.zero(),
+      voidedCount: 0,
+      voidedAmount: Money.zero(),
+      top: [],
+      series: [],
+      payments: [],
+    });
+
+    const result = await service.indicators({});
+
+    expect(sales.indicators).toHaveBeenCalledWith({
+      from: expect.any(Date),
+      to: expect.any(Date),
+      groupBy: 'day',
+      topLimit: 5,
+    });
+    expect(result.marginPercent).toBe(0);
+    expect(result.averageTicket).toBe('0.00');
+  });
+
+  it('respeta las fechas y el agrupado solicitados en indicadores', async () => {
+    sales.indicators.mockResolvedValueOnce({
+      count: 0,
+      totalAmount: Money.zero(),
+      costAmount: Money.zero(),
+      profitAmount: Money.zero(),
+      voidedCount: 0,
+      voidedAmount: Money.zero(),
+      top: [],
+      series: [],
+      payments: [],
+    });
+
+    await service.indicators({
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-31T23:59:59.000Z',
+      groupBy: 'month',
+      topLimit: 3,
+    });
+
+    expect(sales.indicators).toHaveBeenCalledWith({
+      from: new Date('2026-12-01T00:00:00.000Z'),
+      to: new Date('2026-12-31T23:59:59.000Z'),
+      groupBy: 'month',
+      topLimit: 3,
+    });
   });
 });

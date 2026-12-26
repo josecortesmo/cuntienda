@@ -206,7 +206,7 @@ body {
   transform: scaleY(1);
 }
 
-.nav-icon {
+.nav-item.is-active .nav-icon {
   filter: drop-shadow(0 0 6px rgba(255, 200, 87, 0.4));
 }
 
@@ -232,7 +232,7 @@ body {
 .topbar-title {
   text-transform: uppercase;
   letter-spacing: 0.16em;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--fg-soft);
 }
 

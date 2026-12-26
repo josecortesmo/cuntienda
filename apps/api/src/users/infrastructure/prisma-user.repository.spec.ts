@@ -141,4 +141,12 @@ describe('PrismaUserRepository', () => {
       }),
     );
   });
+
+  it('devuelve null si no encuentra el usuario por id', async () => {
+    prisma.user.findUnique.mockResolvedValueOnce(null);
+    await expect(repo.findById('no-existe')).resolves.toBeNull();
+
+    prisma.user.findUnique.mockResolvedValueOnce(null);
+    await expect(repo.findSecretById('no-existe')).resolves.toBeNull();
+  });
 });

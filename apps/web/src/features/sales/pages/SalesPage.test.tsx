@@ -422,4 +422,69 @@ describe('SalesPage - coordinación de ventas', () => {
     fireEvent.blur(quantity);
     expect(quantity).toHaveValue('1');
   });
+
+  it('rechaza agregar un producto agotado aunque se dispare el evento', () => {
+    const agotado: Product = { ...PRODUCT, stock: 1 };
+    hookMocks.useProductSearch.mockReturnValue({ results: [agotado], searching: false });
+    renderPage();
+
+    const addButton = screen.getByRole('button', { name: /^Agregar$/ });
+    expect(addButton).toBeEnabled();
+    agotado.stock = 0;
+    fireEvent.click(addButton);
+
+    expect(screen.getByText('Ese producto no tiene stock disponible.')).toBeInTheDocument();
+  });
+
+  it('usa el borrador editado al incrementar la cantidad', () => {
+    hookMocks.useProductSearch.mockReturnValue({ results: [{ ...PRODUCT, stock: 6 }], searching: false });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Agregar$/ }));
+
+    const quantity = screen.getByRole('textbox', { name: 'Cantidad de Jamón' });
+    fireEvent.focus(quantity);
+    fireEvent.change(quantity, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar una unidad de Jamón' }));
+
+    expect(quantity).toHaveValue('4');
+  });
+
+  it('usa la cantidad actual si el borrador queda vacío al incrementar', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Agregar$/ }));
+
+    const quantity = screen.getByRole('textbox', { name: 'Cantidad de Jamón' });
+    fireEvent.focus(quantity);
+    fireEvent.change(quantity, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar una unidad de Jamón' }));
+
+    expect(quantity).toHaveValue('2');
+  });
+
+  it('conserva el borrador de otro producto al quitar una línea', () => {
+    const salami: Product = {
+      ...PRODUCT,
+      id: 'product-2',
+      sku: 'SAL-01',
+      name: 'Salami',
+      stock: 3,
+    };
+    hookMocks.useProductSearch.mockReturnValue({ results: [PRODUCT, salami], searching: false });
+    renderPage();
+
+    const addButtons = screen.getAllByRole('button', { name: /^Agregar$/ });
+    fireEvent.click(addButtons[0]);
+    fireEvent.click(addButtons[1]);
+
+    const quantity = screen.getByRole('textbox', { name: 'Cantidad de Jamón' });
+    fireEvent.focus(quantity);
+    fireEvent.change(quantity, { target: { value: '2' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Salami de la venta' }));
+    expect(screen.queryByRole('textbox', { name: 'Cantidad de Salami' })).not.toBeInTheDocument();
+    expect(quantity).toHaveValue('2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Jamón de la venta' }));
+    expect(screen.getByText('Carrito vacío')).toBeInTheDocument();
+  });
 });

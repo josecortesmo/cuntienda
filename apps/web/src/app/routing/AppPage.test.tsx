@@ -83,4 +83,12 @@ describe('AppPage - despacho de páginas', () => {
 
     expect(onNavigate).toHaveBeenCalledWith('sales');
   });
+
+  it('no renderiza nada ante una ruta no contemplada', () => {
+    const { container } = render(
+      <AppPage route={'desconocida' as AppRoute} user={USER} onNavigate={vi.fn()} />,
+    );
+
+    expect(container.textContent).toBe('desconocida');
+  });
 });

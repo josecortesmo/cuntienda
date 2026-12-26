@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../../../shared/api/http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -385,5 +385,119 @@ describe('UsersPage - escenarios de administración', () => {
     mocks.list.mockResolvedValue(usersResponse([]));
     renderPage();
     expect(await screen.findByText('Sin usuarios')).toBeInTheDocument();
+  });
+
+  it('muestra la nota y deshabilita el estado al editar la cuenta propia', async () => {
+    mocks.list.mockResolvedValue(usersResponse([adminRow]));
+    renderPage();
+    const user = userEvent.setup();
+
+    await screen.findByText('admin@cuntienda.local');
+    await user.click(screen.getByRole('button', { name: 'Editar' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Editar usuario' });
+    expect(within(dialog).getByText('No puedes desactivar tu propia cuenta.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'Usuario activo' })).toBeDisabled();
+  });
+
+  it('usa una página cuando la API reporta cero páginas', async () => {
+    mocks.list.mockResolvedValue({
+      data: [cashierRow],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 0 },
+    });
+
+    renderPage();
+
+    expect(await screen.findByText('caja@cuntienda.local')).toBeInTheDocument();
+    expect(screen.getByText(/Página 1 de 1/)).toBeInTheDocument();
+  });
+
+  it('usa el mensaje general si crear falla con un error no HTTP', async () => {
+    mocks.list.mockResolvedValue(usersResponse([]));
+    mocks.create.mockRejectedValue(new Error('caída'));
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: /nuevo usuario/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Nuevo usuario' });
+    await user.type(within(dialog).getByLabelText(/^Nombre completo/), 'Ana Gómez');
+    await user.type(within(dialog).getByLabelText(/^Correo/), 'ana@example.test');
+    await user.type(within(dialog).getByLabelText(/^Contraseña inicial/), 'Clave segura! 2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear' }));
+
+    expect(await within(dialog).findByText('No se pudo crear el usuario')).toBeInTheDocument();
+  });
+
+  it('usa el mensaje general si editar falla con un error no HTTP', async () => {
+    mocks.list.mockResolvedValue(usersResponse([cashierRow]));
+    mocks.update.mockRejectedValue(new Error('caída'));
+    renderPage();
+    const user = userEvent.setup();
+
+    await screen.findByText('caja@cuntienda.local');
+    await user.click(screen.getByRole('button', { name: 'Editar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar usuario' });
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+
+    expect(await within(dialog).findByText('No se pudo actualizar el usuario')).toBeInTheDocument();
+  });
+
+  it('usa el mensaje general si restablecer falla con un error no HTTP', async () => {
+    mocks.list.mockResolvedValue(usersResponse([cashierRow]));
+    mocks.resetPassword.mockRejectedValue(new Error('caída'));
+    renderPage();
+    const user = userEvent.setup();
+
+    await screen.findByText('caja@cuntienda.local');
+    await user.click(screen.getByRole('button', { name: 'Contraseña' }));
+    const dialog = screen.getByRole('dialog', { name: 'Restablecer contraseña' });
+    await user.type(within(dialog).getByLabelText(/^Nueva contraseña/), 'Clave segura! 2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Restablecer' }));
+
+    expect(await within(dialog).findByText('No se pudo restablecer la contraseña')).toBeInTheDocument();
+  });
+
+  it('omite las actualizaciones si el panel se desmonta durante la carga', async () => {
+    let resolveList!: (value: ReturnType<typeof usersResponse>) => void;
+    mocks.list.mockReturnValue(
+      new Promise((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+
+    const { unmount } = render(
+      <ToastProvider>
+        <UsersPage user={admin} />
+      </ToastProvider>,
+    );
+    unmount();
+
+    await act(async () => {
+      resolveList(usersResponse([cashierRow]));
+    });
+
+    expect(mocks.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignora los fallos de carga si el panel se desmonta antes', async () => {
+    let rejectList!: (reason?: unknown) => void;
+    mocks.list.mockReturnValue(
+      new Promise((_resolve, fail) => {
+        rejectList = fail;
+      }),
+    );
+
+    const { unmount } = render(
+      <ToastProvider>
+        <UsersPage user={admin} />
+      </ToastProvider>,
+    );
+    unmount();
+
+    await act(async () => {
+      rejectList(new Error('caída'));
+    });
+
+    expect(mocks.list).toHaveBeenCalledTimes(2);
   });
 });

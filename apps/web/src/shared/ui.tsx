@@ -7,3 +7,4 @@ export * from './ui/dialogs';
 export * from './ui/toast';
 export * from './ui/cards';
 export * from './ui/health';
+export * from './ui/icons';

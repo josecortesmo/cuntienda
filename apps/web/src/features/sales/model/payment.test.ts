@@ -11,4 +11,8 @@ describe('métodos de pago', () => {
     expect(paymentMethodLabel('CARD')).toBe('Tarjeta');
     expect(paymentMethodLabel('TRANSFER')).toBe('Transferencia');
   });
+
+  it('devuelve el valor original si el método no está en el catálogo', () => {
+    expect(paymentMethodLabel('OTRO' as never)).toBe('OTRO');
+  });
 });

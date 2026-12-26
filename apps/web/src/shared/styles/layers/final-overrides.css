@@ -184,3 +184,89 @@
   display: grid;
   gap: 0.9rem;
 }
+
+/* ---------- Selects: popup personalizable (Chrome/Edge 135+: appearance: base-select) ---------- */
+
+@supports (appearance: base-select) {
+  .toolbar select,
+  .checkbox select,
+  .field select {
+    appearance: base-select;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background-image: none;
+    padding: 0.5rem 0.7rem;
+    line-height: 1.25;
+  }
+
+  .field select {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .toolbar select::picker-icon,
+  .checkbox select::picker-icon,
+  .field select::picker-icon {
+    content: '';
+    flex: 0 0 auto;
+    width: 12px;
+    height: 8px;
+    margin-left: auto;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%239a978f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 8px no-repeat;
+    transition: transform 0.2s ease;
+  }
+
+  .toolbar select:open::picker-icon,
+  .checkbox select:open::picker-icon,
+  .field select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+
+  .toolbar select::picker(select),
+  .checkbox select::picker(select),
+  .field select::picker(select) {
+    appearance: base-select;
+    min-width: anchor-size(width);
+    margin-block: 6px;
+    padding: 0.35rem;
+    background: #120e08;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow);
+    color: var(--fg);
+  }
+
+  .toolbar select option,
+  .checkbox select option,
+  .field select option {
+    padding: 0.55rem 0.65rem;
+    border-radius: 8px;
+    background-color: transparent;
+    color: var(--fg);
+    cursor: pointer;
+  }
+
+  .toolbar select option:hover,
+  .checkbox select option:hover,
+  .field select option:hover,
+  .toolbar select option:focus,
+  .checkbox select option:focus,
+  .field select option:focus {
+    background-color: rgba(255, 200, 87, 0.14);
+    color: #fff6dc;
+  }
+
+  .toolbar select option:checked,
+  .checkbox select option:checked,
+  .field select option:checked {
+    background-color: rgba(255, 200, 87, 0.18);
+    color: var(--gold-2);
+  }
+
+  .toolbar select option::checkmark,
+  .checkbox select option::checkmark,
+  .field select option::checkmark {
+    color: var(--gold-2);
+  }
+}

@@ -71,4 +71,58 @@ describe('AppShell - menú, ruta y sesión', () => {
     expect(screen.queryByRole('button', { name: 'Catálogo UI' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Usuarios' })).toBeTruthy();
   });
+
+  it('muestra el resumen ante una ruta desconocida', () => {
+    vi.stubEnv('DEV', true);
+
+    render(<AppShell user={ADMIN} route={'desconocida' as AppRoute} onNavigate={vi.fn()} onLogout={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Resumen' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByTestId('shell-page').textContent).toBe('dashboard');
+  });
+
+  it('abre y cierra el menú lateral con el botón hamburguesa', () => {
+    vi.stubEnv('DEV', true);
+    render(<AppShell user={ADMIN} route="dashboard" onNavigate={vi.fn()} onLogout={vi.fn()} />);
+
+    const sidebar = document.querySelector('#app-sidebar');
+    expect(screen.getByRole('button', { name: 'Abrir menú' })).toHaveAttribute('aria-expanded', 'false');
+    expect(sidebar).not.toHaveClass('is-open');
+    expect(document.querySelector('.drawer-backdrop')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    expect(screen.getByRole('button', { name: 'Cerrar menú' })).toHaveAttribute('aria-expanded', 'true');
+    expect(sidebar).toHaveClass('is-open');
+    expect(document.querySelector('.drawer-backdrop')).not.toBeNull();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar menú' }));
+    expect(sidebar).not.toHaveClass('is-open');
+    expect(document.querySelector('.drawer-backdrop')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('cierra el menú lateral con Escape, con el fondo y al navegar', () => {
+    vi.stubEnv('DEV', true);
+    const onNavigate = vi.fn();
+    render(<AppShell user={ADMIN} route="dashboard" onNavigate={onNavigate} onLogout={vi.fn()} />);
+
+    const sidebar = document.querySelector('#app-sidebar') as HTMLElement;
+    const openDrawer = () => fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
+
+    openDrawer();
+    fireEvent.keyDown(document, { key: 'Enter' });
+    expect(sidebar).toHaveClass('is-open');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(sidebar).not.toHaveClass('is-open');
+
+    openDrawer();
+    fireEvent.click(document.querySelector('.drawer-backdrop') as HTMLElement);
+    expect(sidebar).not.toHaveClass('is-open');
+
+    openDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Productos' }));
+    expect(onNavigate).toHaveBeenCalledWith('products');
+    expect(sidebar).not.toHaveClass('is-open');
+  });
 });

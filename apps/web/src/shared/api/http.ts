@@ -10,9 +10,15 @@ export class ApiError extends Error {
   }
 }
 
-const configuredOrigin = (import.meta.env.VITE_PUBLIC_API_ORIGIN ?? '')
-  .trim()
-  .replace(/\/+$/, '');
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charAt(end - 1) === '/') end -= 1;
+  return value.slice(0, end);
+}
+
+const configuredOrigin = stripTrailingSlashes(
+  (import.meta.env.VITE_PUBLIC_API_ORIGIN ?? '').trim(),
+);
 const DEFAULT_TIMEOUT_MS = 15000;
 
 export type RequestOptions = {

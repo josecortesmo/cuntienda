@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canManageUsers,
   formatCents,
+  formatDateTime,
   formatMoney,
+  hasEmailShape,
   isAdmin,
+  isValidEmail,
   parseAmount,
   parseInteger,
   toCents,
@@ -56,5 +60,45 @@ describe('permisos de interfaz', () => {
     expect(isAdmin(admin)).toBe(true);
     expect(isAdmin(cashier)).toBe(false);
     expect(isAdmin(null)).toBe(false);
+  });
+
+  it('solo ADMIN puede gestionar usuarios', () => {
+    expect(canManageUsers(admin)).toBe(true);
+    expect(canManageUsers(cashier)).toBe(false);
+    expect(canManageUsers(null)).toBe(false);
+  });
+});
+
+describe('correo electrónico', () => {
+  it('rechaza textos con espacios, sin @, con varias @ o dominios incompletos', () => {
+    expect(hasEmailShape('con espacio@cuntienda.local')).toBe(false);
+    expect(hasEmailShape('sin-arroba.local')).toBe(false);
+    expect(hasEmailShape('a@b@c.local')).toBe(false);
+    expect(hasEmailShape('@cuntienda.local')).toBe(false);
+    expect(hasEmailShape('usuario@')).toBe(false);
+    expect(hasEmailShape('usuario@.local')).toBe(false);
+    expect(hasEmailShape('usuario@cuntienda.')).toBe(false);
+  });
+
+  it('acepta un correo con forma válida', () => {
+    expect(hasEmailShape('admin@cuntienda.local')).toBe(true);
+    expect(isValidEmail('  admin@cuntienda.local  ')).toBe(true);
+    expect(isValidEmail('admin@cuntienda')).toBe(false);
+  });
+});
+
+describe('longitud máxima de textos', () => {
+  it('rechaza textos por encima del máximo', () => {
+    expect(validateText('a'.repeat(41), 3, 40)).toContain('máximo 40');
+  });
+});
+
+describe('valores no numéricos y fechas inválidas', () => {
+  it('devuelve cero centavos para un monto no numérico', () => {
+    expect(toCents('no-es-numero')).toBe(0);
+  });
+
+  it('devuelve guion para una fecha inválida', () => {
+    expect(formatDateTime('fecha-invalida')).toBe('—');
   });
 });

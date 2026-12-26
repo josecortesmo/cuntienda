@@ -1,23 +1,32 @@
 import type { AuthUser } from '../../shared/types';
+import type { IconName } from '../../shared/ui/icons';
 
 export type AppRoute = 'dashboard' | 'products' | 'sales' | 'users' | 'catalog' | 'profile';
 
 export type NavigationItem = {
   id: AppRoute;
   label: string;
-  icon: string;
+  icon: IconName;
   adminOnly?: boolean;
   devOnly?: boolean;
 };
 
 export const NAVIGATION: NavigationItem[] = [
-  { id: 'dashboard', label: 'Resumen', icon: '◈' },
-  { id: 'products', label: 'Productos', icon: '▤' },
-  { id: 'sales', label: 'Ventas', icon: '⇄' },
-  { id: 'users', label: 'Usuarios', icon: '☰', adminOnly: true },
-  { id: 'catalog', label: 'Catálogo UI', icon: '✧', adminOnly: true, devOnly: true },
-  { id: 'profile', label: 'Mi perfil', icon: '◎' },
+  { id: 'dashboard', label: 'Resumen', icon: 'dashboard' },
+  { id: 'products', label: 'Productos', icon: 'products' },
+  { id: 'sales', label: 'Ventas', icon: 'sales' },
+  { id: 'users', label: 'Usuarios', icon: 'users', adminOnly: true },
+  { id: 'catalog', label: 'Catálogo UI', icon: 'catalog', adminOnly: true, devOnly: true },
+  { id: 'profile', label: 'Mi perfil', icon: 'profile' },
 ];
+
+const NAVIGATION_BY_ROUTE = Object.fromEntries(
+  NAVIGATION.map((item) => [item.id, item]),
+) as Record<AppRoute, NavigationItem>;
+
+export function getNavigationItem(route: AppRoute): NavigationItem {
+  return NAVIGATION_BY_ROUTE[route];
+}
 
 export function readRoute(): AppRoute {
   const hash = window.location.hash.replace(/^#\/?/, '');

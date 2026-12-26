@@ -1,4 +1,4 @@
-import { parseAmount, parseInteger } from '../utils/format';
+import { hasEmailShape, parseAmount, parseInteger } from '../utils/format';
 
 export const LIMITS = {
   skuMin: 3,
@@ -93,7 +93,7 @@ export function validateEmailAddress(value: string): FieldResult<string> {
   if (normalized.length > LIMITS.emailMax) {
     return { value: null, error: `El correo no puede superar ${LIMITS.emailMax} caracteres.` };
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+  if (!hasEmailShape(normalized)) {
     return { value: null, error: 'Ingresa un correo válido.' };
   }
   return { value: normalized, error: null };

@@ -96,4 +96,15 @@ describe('CatalogPage - catálogo visual de componentes', () => {
     fireEvent.mouseDown(backdrop);
     expect(screen.queryByRole('dialog', { name: 'Diálogo de ejemplo' })).not.toBeInTheDocument();
   });
+
+  it('atiende los campos sin control y la paginación de ejemplo', () => {
+    render(<CatalogPage />);
+
+    fireEvent.change(screen.getByLabelText('Con error'), { target: { value: 'texto' } });
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'café' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    expect(screen.getByLabelText('Con error')).toHaveValue('');
+    expect(screen.getByLabelText('Buscar')).toHaveValue('');
+  });
 });

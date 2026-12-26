@@ -108,4 +108,59 @@ describe('RefundsService', () => {
 
     expect(result.averageAmount).toBe('0.00');
   });
+
+  it('lista con paginacion por defecto y fechas opcionales', async () => {
+    refunds.list.mockResolvedValueOnce({
+      data: [refundSummary()],
+      total: 1,
+      totalAmount: Money.fromDecimal('1500.00'),
+    });
+
+    const result = await service.list({});
+
+    expect(refunds.list).toHaveBeenCalledWith({
+      page: 1,
+      limit: 20,
+      from: undefined,
+      to: undefined,
+    });
+    expect(result.meta).toEqual({ page: 1, limit: 20, total: 1, totalPages: 1 });
+  });
+
+  it('envia el rango de fechas al listado de devoluciones', async () => {
+    refunds.list.mockResolvedValueOnce({ data: [], total: 0, totalAmount: Money.zero() });
+
+    await service.list({
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-31T23:59:59.000Z',
+    });
+
+    expect(refunds.list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: new Date('2026-12-01T00:00:00.000Z'),
+        to: new Date('2026-12-31T23:59:59.000Z'),
+      }),
+    );
+  });
+
+  it('respeta las fechas solicitadas en los indicadores de devoluciones', async () => {
+    refunds.indicators.mockResolvedValueOnce({
+      count: 0,
+      totalAmount: Money.zero(),
+      byPaymentMethod: [],
+      series: [],
+    });
+
+    await service.indicators({
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-31T23:59:59.000Z',
+      groupBy: 'day',
+    });
+
+    expect(refunds.indicators).toHaveBeenCalledWith({
+      from: new Date('2026-12-01T00:00:00.000Z'),
+      to: new Date('2026-12-31T23:59:59.000Z'),
+      groupBy: 'day',
+    });
+  });
 });

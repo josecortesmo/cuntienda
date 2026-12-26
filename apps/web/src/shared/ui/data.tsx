@@ -13,8 +13,14 @@ export type DataColumn<T> = {
   key: string;
   header: string;
   align?: 'right';
+  hideOnMobile?: boolean;
   render: (row: T) => ReactNode;
 };
+
+function cellClassName<T>(column: DataColumn<T>): string | undefined {
+  const classes = [column.align === 'right' ? 'num' : null, column.hideOnMobile ? 'hide-mobile' : null].filter(Boolean);
+  return classes.length > 0 ? classes.join(' ') : undefined;
+}
 
 export function DataTable<T extends { id: string }>({
   columns,
@@ -37,7 +43,7 @@ export function DataTable<T extends { id: string }>({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} className={column.align === 'right' ? 'num' : undefined} scope="col">
+              <th key={column.key} className={cellClassName(column)} scope="col">
                 {column.header}
               </th>
             ))}
@@ -48,11 +54,11 @@ export function DataTable<T extends { id: string }>({
           {rows.map((row) => (
             <tr key={row.id}>
               {columns.map((column) => (
-                <td key={column.key} className={column.align === 'right' ? 'num' : undefined}>
+                <td key={column.key} className={cellClassName(column)} data-label={column.header}>
                   {column.render(row)}
                 </td>
               ))}
-              {actions && <td className="actions-col">{actions(row)}</td>}
+              {actions && <td className="actions-col" data-label="Acciones">{actions(row)}</td>}
             </tr>
           ))}
         </tbody>

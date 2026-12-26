@@ -81,4 +81,24 @@ describe('Identidad visual de CUNTienda', () => {
       screen.queryByText('La Granja'),
     ).not.toBeInTheDocument();
   });
+
+  it('TC-MAR-05 usa ids de gradiente unicos cuando hay varias marcas', async () => {
+    const { BrandMark } = await loadBrand('false');
+    const { container } = render(
+      <>
+        <BrandMark />
+        <BrandMark compact />
+      </>,
+    );
+
+    const defs = [...container.querySelectorAll('linearGradient')].map((gradient) => gradient.id);
+    expect(new Set(defs).size).toBe(defs.length);
+
+    const refs = [...container.querySelectorAll('svg.logo-mark *')]
+      .flatMap((node) => ['fill', 'stroke'].map((attr) => node.getAttribute(attr) ?? ''))
+      .filter((value) => value.startsWith('url(#'))
+      .map((value) => value.slice(5, -1));
+    expect(refs.length).toBeGreaterThan(0);
+    expect(refs.every((id) => defs.includes(id))).toBe(true);
+  });
 });

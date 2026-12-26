@@ -122,4 +122,22 @@ describe('PrismaProductRepository', () => {
       }),
     );
   });
+
+  it('busca por texto en SKU o nombre', async () => {
+    prisma.product.count.mockResolvedValueOnce(1);
+    prisma.product.findMany.mockResolvedValueOnce([row()]);
+
+    await repo.list({ page: 1, limit: 20, search: 'cafe' });
+
+    expect(prisma.product.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [
+            { sku: { contains: 'cafe', mode: 'insensitive' } },
+            { name: { contains: 'cafe', mode: 'insensitive' } },
+          ],
+        }),
+      }),
+    );
+  });
 });

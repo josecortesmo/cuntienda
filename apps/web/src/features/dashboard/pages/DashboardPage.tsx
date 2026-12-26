@@ -14,7 +14,7 @@ import {
   StatCard,
 } from '../../../shared/ui';
 import { formatCents, formatMoney, formatNumber, toCents } from '../../../shared/utils';
-import { paymentMethodLabel } from '../../sales';
+import { paymentMethodLabel, TopProductsList } from '../../sales';
 import type { AuthUser, Indicators, Product } from '../../../shared/types';
 
 /**
@@ -89,9 +89,8 @@ export function DashboardPage({
     };
   }, [isAdmin, fromDate, toDate]);
 
-  function applyPreset(preset: RangePreset): void {
+  function applyPreset(preset: Exclude<RangePreset, 'custom'>): void {
     setRange(preset);
-    if (preset === 'custom') return;
     const days = Number(preset);
     setFromDate(daysAgo(days - 1));
     setToDate(today());
@@ -249,20 +248,7 @@ export function DashboardPage({
         <div className="grid-2">
           <Card title="Productos más vendidos" actions={<span className="muted small">Por monto</span>}>
             {indicators && indicators.topProducts.length > 0 ? (
-              <ul className="list list-scroll">
-                {indicators.topProducts.map((item, index) => (
-                  <li className="list-row" key={item.productId}>
-                    <div className="row-inline">
-                      <span className="rank">{index + 1}</span>
-                      <div>
-                        <p className="list-title">{item.name}</p>
-                        <p className="muted small">{item.quantity} unidades</p>
-                      </div>
-                    </div>
-                    <strong>{formatMoney(item.amount)}</strong>
-                  </li>
-                ))}
-              </ul>
+              <TopProductsList items={indicators.topProducts} className="list list-scroll" />
             ) : (
               <EmptyState
                 title="Sin ventas en el rango"

@@ -16,11 +16,21 @@ la web, dispositivos Android y equipos Windows.
 
 ## 2. Estado del proyecto
 
-La infraestructura tecnológica inicial se encuentra implementada
-y validada en el entorno local de desarrollo.
+Implementado y validado en el entorno local:
 
-Las interfaces comerciales, las pruebas integrales de negocio
-y el despliegue definitivo continúan en desarrollo.
+- API NestJS con autenticación JWT, usuarios, productos, ventas,
+  anulaciones (devoluciones), auditoría e indicadores.
+- Aplicación web React con login, resumen, productos, ventas,
+  usuarios y perfil, con interfaz responsiva.
+- Clientes Android (Capacitor) y Windows (Electron) que reutilizan
+  la web compilada.
+- Pruebas unitarias con cobertura 100 % en web, API, Android y
+  Windows; SonarQube con Quality Gates aprobados.
+- Instalador NSIS de Windows y APK debug de Android generados.
+
+Pendiente: despliegue definitivo (producción/HTTPS), firma e icono
+propio del instalador, ejecución E2E en dispositivo Android y
+pruebas integrales de negocio en ambiente real.
 
 ## 3. Stack tecnológico
 
@@ -42,19 +52,19 @@ y el despliegue definitivo continúan en desarrollo.
 | Integración continua | GitHub Actions |
 | Análisis estático | SonarQube Community Build |
 | Automatización del análisis | SonarScanner CLI |
-| Pruebas automatizadas | Jest |
-| Cobertura | LCOV |
+| Pruebas automatizadas | Jest (API) · Vitest (web) · Node test runner (Android/Windows) |
+| Cobertura | 100 % en web, API, Android y Windows · reporte LCOV |
+| Iconografía web | Lucide (`lucide-react`, ISC) |
 | Calidad de código | ESLint + Prettier |
 
 ## 4. Arquitectura
 
-CUNTienda utiliza un monorepo con arquitectura multiaplicación.
+### 4.1. Vista general
 
-Cada aplicación dispone de su propia configuración, dependencias
-y proceso de compilación dentro de un repositorio común.
-
-La interfaz React se mantiene en un único código fuente,
-evitando duplicar funcionalidades entre plataformas.
+Monorepo multiaplicación: cada aplicación tiene su propio
+`package.json`, dependencias y compilación. La interfaz React se
+escribe una sola vez en `apps/web` y se reutiliza compilada en
+Android y Windows; todas consumen la misma API REST.
 
 ```text
                  React + Vite + TypeScript
@@ -63,24 +73,113 @@ evitando duplicar funcionalidades entre plataformas.
             +--------------+--------------+
             |              |              |
            WEB          ANDROID         WINDOWS
-          Vite         Capacitor        Electron
+      Vite (SPA)       Capacitor        Electron
             |              |              |
             +--------------+--------------+
                            |
                     API REST NestJS
+                    (apps/api/src)
                            |
-                         Prisma
+                        Prisma
                            |
-                      PostgreSQL
+                     PostgreSQL 16
 ```
 
-Las tres aplicaciones utilizan la misma API REST y una base
-de datos centralizada dentro de cada ambiente de ejecución.
+Android y Windows incorporan la interfaz React compilada y no
+requieren un servidor Vite activo. No se utiliza un workspace con
+dependencias centralizadas.
 
-Android y Windows incorporan la interfaz React compilada
-y no requieren un servidor Vite activo.
+### 4.2. Infraestructura general
 
-No se utiliza un workspace con dependencias centralizadas.
+| Pieza | Archivo / ubicación | Rol |
+|---|---|---|
+| Desarrollo | `docker-compose.yml` | `db` PostgreSQL 16 (`localhost:5435`); `api` NestJS (`localhost:3100` → 3000) que ejecuta `prisma migrate deploy` al iniciar; `web` Vite (`localhost:5180`, `VITE_API_URL=http://api:3000`) |
+| Producción | `docker-compose.prod.yml` | `db` + `api` (imagen `cuntienda-api:prod`, `localhost:3101`) + `web` (imagen `cuntienda-web:prod` con nginx, `localhost:8180`) |
+| Cliente | `docker-compose.client.yml` | Mismo stack de producción con contenedores y volúmenes propios |
+| Calidad | `docker-compose.sonar.yml` | SonarQube Community (`localhost:9000`) + PostgreSQL propio |
+| CI | `.github/workflows/ci.yml` | Job `api` en Ubuntu (lint, Jest + cobertura, build) y job `clients` en Windows (build web, sync Android y build Electron) |
+| Scripts | `scripts/` | `docker-ensure-deps.sh` (dependencias dentro de contenedores) y `sonar-scan.sh` (pruebas, LCOV y escaneo Sonar) |
+
+Volúmenes de desarrollo: `cuntienda_pgdata`, `cuntienda_api_node_modules`,
+`cuntienda_api_dist`, `cuntienda_web_node_modules`.
+
+### 4.3. API (`apps/api`)
+
+- **Framework:** NestJS + TypeScript, prefijo global `/api`, Swagger en
+  `/api/docs`, Helmet y CORS restringido por `CORS_ORIGIN`.
+- **Arquitectura:** hexagonal (puertos y adaptadores) por módulo:
+  `domain` (entidades, puertos de repositorio y reglas), `application`
+  (servicios de caso de uso), `infrastructure` (repositorios Prisma y
+  mappers) y `*.controller.ts` + DTOs con `class-validator`.
+- **Módulos:** `auth`, `users`, `products`, `sales` (incluye
+  devoluciones/anulaciones), `audit`, `health`, `common`, `config`, `prisma`.
+- **Transversal:** `JwtAuthGuard` y `RolesGuard`, decoradores
+  `@CurrentUser`/roles, `ValidationPipe` global, filtro global de
+  excepciones, interceptor de logging con `x-correlation-id`, auditoría
+  de escrituras, `Money` en centavos y errores de dominio.
+- **Datos:** PostgreSQL 16 + Prisma 6; migraciones versionadas en
+  `prisma/migrations` (incluye índices de rendimiento con `pg_trgm`).
+- **Pruebas:** Jest, 29 suites / 184 pruebas, cobertura 100 %.
+
+### 4.4. Aplicación web (`apps/web`)
+
+- **Stack:** React 19 + Vite + TypeScript; SPA con rutas por hash.
+- **Organización por funcionalidades:**
+  - `src/app/`: layout (`AppShell` con sidebar y drawer móvil), routing
+    y sesión (`useAuthSession`, `useSessionActivity`).
+  - `src/features/`: `auth`, `catalog`, `dashboard`, `products`,
+    `profile`, `sales`, `users`; cada una con `api`, `hooks`,
+    `components`, `pages` y `model`.
+  - `src/shared/`: cliente HTTP (`api`), sesión JWT con expiración por
+    inactividad, sistema de diseño (`ui` + `styles`: tokens y capas CSS),
+    utilidades, validación, máscaras de entrada e iconos Lucide.
+- **Datos/estado:** estado local por página y hooks; `fetch` con Bearer
+  JWT, timeout y evento global `cuntienda:unauthorized`.
+- **UI:** tema obsidian + dorado, responsive (móvil/tablet/escritorio),
+  tablas en tarjetas en móvil, drawer lateral en móvil.
+- **Pruebas:** Vitest + Testing Library, 31 archivos / 342 pruebas,
+  cobertura 100 %.
+
+### 4.5. Aplicación Android (`apps/mobile`)
+
+- **Arquitectura:** envoltura Capacitor 8.6.3 sobre la web compilada, sin
+  lógica de negocio propia. `build.cjs` compila `apps/web` hacia
+  `apps/mobile/dist` inyectando `VITE_PUBLIC_API_ORIGIN` y
+  `cap sync android` copia los recursos al proyecto nativo (`android/`,
+  WebView + `CapacitorHttp`).
+- **Configuración:** `com.cuntienda.app`, compile/target SDK 36 (mínimo 24),
+  Gradle 8.14.8, AGP 8.13.0.
+- **API local:** por defecto `http://127.0.0.1:3100` con
+  `adb reverse tcp:3100 tcp:3100`.
+- **Artefacto:** APK debug en
+  `android/app/build/outputs/apk/debug/app-debug.apk`.
+- **Pruebas:** Node test runner sobre `build.cjs`, cobertura 100 %.
+
+### 4.6. Aplicación Windows (`apps/desktop`)
+
+- **Arquitectura:** Electron 45 con proceso principal `main.cjs`; el
+  renderer es la web compilada en `dist`.
+- **Proceso principal:** protocolo propio `cuntienda://local/` que sirve
+  `dist` con CSP y redirige `/api/*` a la API local en
+  `http://127.0.0.1:3100`.
+- **Seguridad:** `nodeIntegration: false`, `contextIsolation: true`,
+  `sandbox: true`, `webSecurity: true`, navegación externa bloqueada,
+  ventanas nuevas denegadas y permisos rechazados.
+- **Empaquetado:** electron-builder 26 → instalador NSIS x64
+  (`release/CUNTienda-0.1.0-Windows-x64.exe`).
+- **Pruebas:** Node test runner sobre `main.cjs` y `build.cjs`,
+  cobertura 100 %.
+
+### 4.7. Calidad y pruebas transversales
+
+- Cobertura 100 % (líneas, ramas y funciones) en web, API, Android y Windows.
+- SonarQube por aplicación (`cuntienda-web`, `cuntienda-api`,
+  `cuntienda-mobile`, `cuntienda-desktop`) con Quality Gates aprobados
+  (coverage ≥ 80 %, 0 bugs, 0 vulnerabilidades, 0 code smells, duplicación ≤ 3 %).
+- Cobertura LCOV generada por cada app e integrada en `scripts/sonar-scan.sh`.
+- Detalle: [Arquitectura API](documentation/backend/ARCHITECTURE.md),
+  [Arquitectura Docker](documentation/docker-architecture.md),
+  [Android](apps/mobile/README.md), [Windows](apps/desktop/README.md).
 
 ## 5. Estructura del repositorio
 
@@ -534,50 +633,34 @@ Una vez configurados los servicios de calidad:
 bash scripts/sonar-scan.sh
 ```
 
-El script ejecuta Jest, prepara y valida la cobertura LCOV,
-realiza el análisis estático y envía los resultados.
+El script ejecuta las pruebas de cada aplicación (Jest en la API,
+Vitest en web y Node test runner en Android/Windows), prepara y valida
+la cobertura LCOV, realiza el análisis estático y envía los resultados.
 
-Panel local:
+Paneles locales:
 
-http://localhost:9000/dashboard?id=cuntienda
+- http://localhost:9000/dashboard?id=cuntienda-web
+- http://localhost:9000/dashboard?id=cuntienda-api
+- http://localhost:9000/dashboard?id=cuntienda-mobile
+- http://localhost:9000/dashboard?id=cuntienda-desktop
 
 ### 12.3. Resultados de referencia
 
-Resultados del 8 de diciembre de 2026,
-correspondientes a tres análisis locales:
+Resultados locales del 26 de diciembre de 2026:
 
-| Indicador | Inicial | Segundo | Tercero |
-|---|---:|---:|---:|
-| Quality Gate | Passed | Passed | Passed |
-| Incidencias abiertas | 3 | 0 | 0 |
-| Cobertura global | 2.6% | 2.6% | 2.6% |
-| Duplicaciones | 3.0% | 3.0% | 3.0% |
-| Pruebas Jest aprobadas | 2/2 | 2/2 | 2/2 |
+| Aplicación | Pruebas | Cobertura | Quality Gate | Incidencias | Duplicación |
+|---|---:|---:|---|---:|---:|
+| Web | 342 | 100 % | Passed | 0 | 0.0 % |
+| API | 184 | 100 % | Passed | 0 | 0.0 % |
+| Android | 5 | 100 % | Passed | 0 | 0.0 % |
+| Windows | 17 | 100 % | Passed | 0 | 0.0 % |
 
-Se corrigieron dos promesas sin manejo de rechazo
-en Electron y una expresión regular en el código web.
+Cobertura 100 % en líneas, ramas y funciones; 0 bugs,
+0 vulnerabilidades y 0 code smells; cobertura de código nuevo 100 %.
 
-El tercer análisis incorpora las modificaciones
-finales de seguridad JWT.
-
-Resultados adicionales del tercer análisis:
-
-- Incidencias de seguridad: 0.
-- Incidencias de fiabilidad: 0.
-- Incidencias de mantenibilidad: 0.
-- Archivos indexados: 39.
-- Archivos JS/TS/CSS analizados: 37/37.
-- Cobertura de código nuevo: 0.0%.
-- Cobertura de líneas del backend: 4.92%.
-
-La cobertura automatizada continúa siendo
-un aspecto prioritario de mejora.
-
-El análisis presenta limitaciones de seguridad
-propias de SonarQube Community Build.
-
-La aprobación del Quality Gate no constituye
-una certificación integral del software.
+El análisis presenta limitaciones propias de SonarQube Community Build.
+La aprobación del Quality Gate no constituye una certificación integral
+del software.
 
 Consultar los resultados completos en la
 [guía SonarQube](documentation/sonarqube.md).
@@ -653,25 +736,22 @@ destinados a un entorno controlado, no a exposición pública.
 
 | Verificación | Estado |
 |---|---|
-| Compilación NestJS | Validada |
-| TypeScript backend en Windows | Validado |
-| ESLint | Validado |
-| Jest | 2 pruebas aprobadas |
+| Compilación NestJS y TypeScript | Validada |
+| ESLint / lint web y API | Validado (0 errores) |
+| Pruebas API (Jest) | 184 aprobadas · cobertura 100 % |
+| Pruebas web (Vitest) | 342 aprobadas · cobertura 100 % |
+| Pruebas Android / Windows (Node) | 5 / 17 aprobadas · cobertura 100 % |
 | PostgreSQL y Prisma | Operativos |
 | Autenticación JWT | Validada localmente |
 | Compilación React | Validada |
 | Sincronización Capacitor | Validada |
-| APK debug inicial | Generado y probado |
-| Compilación Electron | Validada |
-| EXE inicial | Generado y probado |
+| APK debug | Generado (4.2 MB); ejecución E2E en dispositivo pendiente |
+| Compilación Electron / instalador NSIS | Generado e instalado en este PC |
 | Conectividad de las tres plataformas | Validada |
-| SonarQube | Implementado y operativo |
-| GitHub Actions local | Verificaciones ejecutadas |
-| GitHub Actions remoto | Pendiente |
+| SonarQube | 4 Quality Gates aprobados, 0 issues |
+| GitHub Actions | Workflow configurado; ejecución remota pendiente |
 | Despliegue de producción | Pendiente |
-| Pruebas integrales de negocio | Pendientes |
-| Cobertura del frontend | Pendiente |
-| Instaladores finales | Pendientes |
+| Pruebas integrales de negocio en ambiente real | Pendientes |
 
 ## 15. Convenciones
 
@@ -689,6 +769,7 @@ destinados a un entorno controlado, no a exposición pública.
 
 - [Requerimientos funcionales](documentation/functional-requirements.md).
 - [Backend](documentation/backend/README.md).
+- [Arquitectura de la API](documentation/backend/ARCHITECTURE.md).
 - [Endpoints API](documentation/backend/API-ENDPOINTS.md).
 - [Modelo de datos](documentation/backend/DATABASE-MODEL.md).
 - [Casos de uso](documentation/backend/USE-CASES.md).
@@ -705,18 +786,12 @@ destinados a un entorno controlado, no a exposición pública.
 
 ## 17. Siguientes pasos
 
-1. Diseñar las interfaces compartidas y responsive.
-2. Implementar el inicio de sesión y gestión de sesión.
-3. Integrar la gestión de usuarios.
-4. Integrar productos e inventario.
-5. Implementar ventas de mostrador.
-6. Implementar indicadores de gestión.
-7. Validar operaciones entre las tres plataformas.
-8. Ampliar las pruebas automatizadas y la cobertura.
-9. Revisar las vulnerabilidades de dependencias.
-10. Consolidar el despliegue definitivo.
-11. Generar los instaladores finales.
-12. Completar la documentación académica.
+1. Aplicar la migración de índices de rendimiento en los ambientes.
+2. Definir icono propio y firma del instalador de Windows.
+3. Ejecutar E2E de la app Android en dispositivo o emulador.
+4. Consolidar el despliegue definitivo (producción/HTTPS).
+5. Revisar vulnerabilidades de dependencias de desarrollo.
+6. Completar la documentación académica.
 
 ---
 

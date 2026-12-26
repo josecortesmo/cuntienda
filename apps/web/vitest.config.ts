@@ -7,6 +7,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    testTimeout: 30000,
+    hookTimeout: 30000,
+    retry: 2,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],

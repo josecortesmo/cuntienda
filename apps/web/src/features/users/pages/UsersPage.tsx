@@ -155,9 +155,8 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
     setEditing(target);
   }
 
-  async function submitEdit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function submitEdit(event: FormEvent<HTMLFormElement>, target: UserItem): Promise<void> {
     event.preventDefault();
-    if (!editing) return;
     const name = validatePersonName(editForm.fullName);
     if (name.error || name.value === null) {
       setEditError(name.error);
@@ -166,7 +165,7 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
     setEditError(null);
     setBusy(true);
     try {
-      await usersApi.update(editing.id, {
+      await usersApi.update(target.id, {
         fullName: name.value,
         role: editForm.role,
         isActive: editForm.isActive,
@@ -181,9 +180,8 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
     }
   }
 
-  async function submitReset(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function submitReset(event: FormEvent<HTMLFormElement>, target: UserItem): Promise<void> {
     event.preventDefault();
-    if (!resetting) return;
     const passwordError = validateNewPassword(newPassword);
     if (passwordError) {
       setResetError(passwordError);
@@ -192,7 +190,7 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
     setResetError(null);
     setBusy(true);
     try {
-      await usersApi.resetPassword(resetting.id, newPassword);
+      await usersApi.resetPassword(target.id, newPassword);
       notify('success', 'Contraseña restablecida.');
       setResetting(null);
       setNewPassword('');
@@ -203,11 +201,10 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
     }
   }
 
-  async function confirmDeactivate(): Promise<void> {
-    if (!deleting) return;
+  async function confirmDeactivate(target: UserItem): Promise<void> {
     setBusy(true);
     try {
-      await usersApi.deactivate(deleting.id);
+      await usersApi.deactivate(target.id);
       notify('success', 'Usuario desactivado.');
       setDeleting(null);
       setReloadKey((key) => key + 1);
@@ -307,7 +304,7 @@ export function UsersPage({ user }: { user: AuthUser }): ReactElement {
         onSubmitReset={submitReset}
         onCloseReset={() => setResetting(null)}
         deleting={deleting}
-        onConfirmDeactivate={() => { void confirmDeactivate(); }}
+        onConfirmDeactivate={(target) => { void confirmDeactivate(target); }}
         onCloseDeactivate={() => setDeleting(null)}
         currentUserId={user.id}
         busy={busy}

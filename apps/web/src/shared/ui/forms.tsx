@@ -1,5 +1,6 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { maskDecimal, maskDigits } from '../input';
+import { Icon } from './icons';
 
 /* ---------- FormField · Elizabeth ---------- */
 export function FormField({
@@ -73,6 +74,12 @@ export function TextField({
   autoFocus?: boolean;
   mask?: (value: string) => string;
 }): ReactElement {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
+
   return (
     <FormField id={id} label={label} hint={hint} error={error} required={required}>
       <input
@@ -84,7 +91,7 @@ export function TextField({
         autoComplete={autoComplete}
         required={required}
         maxLength={maxLength}
-        autoFocus={autoFocus}
+        ref={inputRef}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
       />
@@ -121,6 +128,12 @@ export function PasswordField({
   mask?: (value: string) => string;
 }): ReactElement {
   const [visible, setVisible] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
+
   return (
     <FormField
       id={id}
@@ -139,17 +152,19 @@ export function PasswordField({
           autoComplete={autoComplete}
           required={required}
           maxLength={maxLength}
-          autoFocus={autoFocus}
+          ref={inputRef}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         />
         <button
           type="button"
-          className="ghost-btn"
+          className="input-icon-btn"
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+          aria-pressed={visible}
+          title={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
         >
-          {visible ? 'Ocultar' : 'Mostrar'}
+          <Icon name={visible ? 'eyeOff' : 'eye'} />
         </button>
       </div>
     </FormField>
